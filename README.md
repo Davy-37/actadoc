@@ -4,6 +4,10 @@
 
 Plateforme d'analyse de documents immobiliers et juridiques français : ingestion d'un PDF hétérogène, extraction d'information structurée, classification avec score de confiance calibré, détection d'anomalies, interrogation du corpus en langage naturel avec citation systématique des sources.
 
+**En bref** : un dossier immobilier réunit des PDF variés, natifs ou scannés, où il faut relever à la main parties, montants, dates, surfaces et références cadastrales, puis vérifier qu'ils concordent. ACTADOC lit ces PDF, extrait ces informations avec un score de confiance, s'abstient quand il n'est pas sûr, signale les incohérences et répond aux questions en citant le passage source. Chaque étape est mesurée sur un corpus synthétique dont les réponses sont connues, puis sur des documents réels.
+
+Le problème, l'approche et le choix des métriques sont expliqués dans [docs/problem-and-metrics.md](docs/problem-and-metrics.md).
+
 ---
 
 ## Périmètre gelé
@@ -82,7 +86,7 @@ docker/  scripts/  tests/  docs/
 | Génération de réponses | Sorties LLM fiables | **Conformité schéma, abstention hors corpus, coût/latence/confidentialité par fournisseur** |
 | Anomalies et API | Anomalies + industrialisation | **Précision/rappel sur docs altérés, latence bout-en-bout** |
 
-Avancement : [issues](https://github.com/Davy-37/actadoc/issues) et [milestones](https://github.com/Davy-37/actadoc/milestones). Résultats : [METRICS.md](METRICS.md).
+Avancement : [issues](https://github.com/Davy-37/actadoc/issues) et [milestones](https://github.com/Davy-37/actadoc/milestones). Résultats : [METRICS.md](METRICS.md). Définition et choix de chaque métrique : [docs/problem-and-metrics.md](docs/problem-and-metrics.md).
 
 Un bloc est terminé quand ses métriques sont mesurées et reportées dans `METRICS.md`.
 
