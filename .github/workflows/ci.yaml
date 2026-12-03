@@ -61,7 +61,7 @@ jobs:
           brew install pango
           echo "DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
       - name: Install project
-        run: pip install -e ".[dev,generation]"
+        run: pip install -e ".[dev,generation,ingestion]"
       - name: Type check
         run: mypy src
       - name: Run tests with coverage
