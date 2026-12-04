@@ -19,6 +19,7 @@ from actadoc.generation import (
     get_generator,
 )
 from actadoc.generation._energy_certificate import _add_years, _round_to_ten
+from actadoc.generation._variation import TextVariation
 
 EXPECTED_ROLES = [
     "owner",
@@ -150,7 +151,9 @@ class _SameNameFirst:
 
 def test_diagnostician_name_is_redrawn_when_equal_to_owner():
     builder = DocumentBuilder()
-    EnergyCertificateGenerator()._compose(builder, _SameNameFirst(), random.Random(0))
+    EnergyCertificateGenerator()._compose(
+        builder, _SameNameFirst(), random.Random(0), TextVariation(random.Random(0))
+    )
     doc = builder.build(
         doc_id="energy_certificate-00000", doc_type=DocumentType.ENERGY_CERTIFICATE, seed=0
     )

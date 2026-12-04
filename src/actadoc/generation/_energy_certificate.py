@@ -13,6 +13,7 @@ from actadoc.generation._builder import DocumentBuilder
 from actadoc.generation._energy_classes import energy_class
 from actadoc.generation._formats import format_amount, format_date, format_surface
 from actadoc.generation._schema import DocumentType, EntityType
+from actadoc.generation._variation import TextVariation
 
 # Range of issue dates, fixed so that the corpus does not depend on the run date.
 _FIRST_ISSUE = date(2024, 1, 1)
@@ -54,7 +55,9 @@ class EnergyCertificateGenerator(DocumentGenerator):
         Faker locale used for names, companies and addresses.
     """
 
-    def _compose(self, builder: DocumentBuilder, fake: Faker, rng: random.Random) -> None:
+    def _compose(
+        self, builder: DocumentBuilder, fake: Faker, rng: random.Random, text: TextVariation
+    ) -> None:
         """Write an energy performance certificate into ``builder``."""
         owner = fake.name()
         diagnostician = fake.name()

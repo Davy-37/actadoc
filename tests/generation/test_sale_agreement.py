@@ -17,6 +17,7 @@ from actadoc.generation import (
     generate_documents,
     get_generator,
 )
+from actadoc.generation._variation import TextVariation
 
 EXPECTED_ROLES = [
     "seller",
@@ -138,7 +139,9 @@ class _SameNameFirst:
 
 def test_buyer_name_is_redrawn_when_equal_to_seller():
     builder = DocumentBuilder()
-    SaleAgreementGenerator()._compose(builder, _SameNameFirst(), random.Random(0))
+    SaleAgreementGenerator()._compose(
+        builder, _SameNameFirst(), random.Random(0), TextVariation(random.Random(0))
+    )
     doc = builder.build(doc_id="sale_agreement-00000", doc_type=DocumentType.SALE_AGREEMENT, seed=0)
     roles = by_role(doc)
     assert (roles["seller"].value, roles["buyer"].value) == ("Jean Dupont", "Marie Martin")

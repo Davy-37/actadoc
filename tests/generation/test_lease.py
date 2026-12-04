@@ -16,6 +16,7 @@ from actadoc.generation import (
     get_generator,
     register_generator,
 )
+from actadoc.generation._variation import TextVariation
 
 EXPECTED_ROLES = [
     "landlord",
@@ -136,7 +137,7 @@ def test_registering_a_type_twice_is_rejected():
 
         @register_generator(DocumentType.LEASE)
         class OtherLease(DocumentGenerator):
-            def _compose(self, builder, fake, rng):
+            def _compose(self, builder, fake, rng, text):
                 pass
 
 
@@ -159,6 +160,8 @@ def test_tenant_name_is_redrawn_when_equal_to_landlord():
     from actadoc.generation import DocumentBuilder
 
     builder = DocumentBuilder()
-    LeaseGenerator()._compose(builder, _SameNameFirst(), random.Random(0))
+    LeaseGenerator()._compose(
+        builder, _SameNameFirst(), random.Random(0), TextVariation(random.Random(0))
+    )
     roles = by_role(builder.build(doc_id="lease-00000", doc_type=DocumentType.LEASE, seed=0))
     assert (roles["landlord"].value, roles["tenant"].value) == ("Jean Dupont", "Marie Martin")
