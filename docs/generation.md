@@ -43,7 +43,7 @@ write_corpus(docs, "data/synthetic/lease")
 render_pdf(doc, "data/synthetic/lease/lease-00000.pdf")
 ```
 
-## Ground-truth format (schema version 1.0)
+## Ground-truth format (schema version 1.1)
 
 Example: first lease of `generate_documents(DocumentType.LEASE, n=1, seed=42)` (two of its nine entities shown).
 
@@ -58,7 +58,8 @@ Example: first lease of `generate_documents(DocumentType.LEASE, n=1, seed=42)` (
     {"label": "amount", "role": "rent", "value": "1 376,00 €",
      "normalized": "1376.00", "start": 501, "end": 511}
   ],
-  "schema_version": "1.0"
+  "corpus_version": "2.0",
+  "schema_version": "1.1"
 }
 ```
 
@@ -70,6 +71,19 @@ Example: first lease of `generate_documents(DocumentType.LEASE, n=1, seed=42)` (
 | `normalized` | Canonical form for evaluation: ISO 8601 date, decimal amount, decimal surface; `null` for parties and clauses |
 | `start`, `end` | Character offsets in the text (end excluded) |
 | `seed` | Seed of this document: `LeaseGenerator().generate(doc_id, seed)` regenerates it alone |
+| `corpus_version` | Version of the generator content (`CORPUS_VERSION`), required; see below |
+| `schema_version` | Version of this structure; 1.1 added `corpus_version` |
+
+### Corpus versions
+
+The same seed gives the same document only within one corpus version. `CORPUS_VERSION` is bumped whenever a generator change alters the documents produced from a seed, and every measurement in `METRICS.md` states the version it was made on.
+
+| Version | Content |
+|---|---|
+| `1.0` | One fixed template per document type (before #43); ground truth of schema 1.0, without `corpus_version` |
+| `2.0` | Wording and layout vary between documents (#44, #45, #46); same entity values as `1.0` for a given seed, different offsets |
+
+A ground-truth file without `corpus_version` is rejected when read: it comes from corpus 1.0 and its offsets do not match the current text. Regenerate it.
 
 Invariants enforced by validation: offsets match the value length, entities are sorted and do not overlap, every entity matches the text.
 
