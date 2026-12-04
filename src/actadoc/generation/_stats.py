@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -10,14 +9,13 @@ from dataclasses import dataclass
 import numpy as np
 
 from actadoc.generation._builder import GeneratedDocument
+from actadoc.generation._energy_certificate import STATED_CLASS
 from actadoc.generation._scan import PROFILES, ScanLevel, sample_operations
 from actadoc.generation._schema import EntityType
 
 # Page shape used to draw operations. Which operations a page gets does not
 # depend on the shape, only their parameters (stamp position, size) do.
 _PAGE_SHAPE = (2339, 1654)  # A4 at 200 dpi
-
-_ENERGY_CLASS = re.compile(r"Classe énergétique : ([A-G])")
 
 # In the order they are applied; a test checks it against the operation models.
 OPERATION_NAMES = ("rotate", "fold", "stamp", "lighting", "blur", "noise", "jpeg")
@@ -122,7 +120,7 @@ def energy_class_counts(documents: Iterable[GeneratedDocument]) -> dict[str, int
     """
     counts: Counter[str] = Counter()
     for doc in documents:
-        match = _ENERGY_CLASS.search(doc.text)
+        match = STATED_CLASS.search(doc.text)
         if match:
             counts[match.group(1)] += 1
     return {energy_class: counts[energy_class] for energy_class in "ABCDEFG"}

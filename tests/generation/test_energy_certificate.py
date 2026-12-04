@@ -7,13 +7,16 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from faker import Faker
 
 from actadoc.generation import (
     DocumentBuilder,
     DocumentType,
     EnergyCertificateGenerator,
     EntityType,
+    HeadingStyle,
     TextVariation,
+    _energy_certificate,
     document_seed,
     energy_class,
     generate_documents,
@@ -62,10 +65,66 @@ def test_a_document_can_be_regenerated_alone(certificates):
     assert doc.ground_truth.seed == document_seed(DocumentType.ENERGY_CERTIFICATE, 42, 5)
 
 
-def test_every_certificate_has_the_expected_entities_in_order(certificates):
+def test_every_certificate_has_each_expected_entity_once(certificates):
     for doc in certificates:
-        assert [e.role for e in doc.ground_truth.entities] == EXPECTED_ROLES
+        roles = [e.role for e in doc.ground_truth.entities]
+        assert sorted(roles) == sorted(EXPECTED_ROLES)
+        assert roles.index("annual_cost_min") + 1 == roles.index("annual_cost_max")
+        assert roles.index("issue_date") + 1 == roles.index("expiry_date")
         assert doc.ground_truth.doc_type is DocumentType.ENERGY_CERTIFICATE
+
+
+@pytest.fixture(scope="module")
+def many_certificates():
+    return generate_documents(DocumentType.ENERGY_CERTIFICATE, n=300, seed=3)
+
+
+def test_entity_order_varies(many_certificates):
+    firsts = {doc.ground_truth.entities[0].role for doc in many_certificates}
+    assert firsts == {"owner", "living_area", "diagnostician", "issue_date"}
+
+
+@pytest.mark.parametrize(
+    "fragment",
+    [
+        *_energy_certificate._TITLES,
+        *_energy_certificate.CLASS_LABELS,
+        "Numéro ADEME",
+        "1. ",
+        "Chauffage : ",
+        "- isolation",
+        "en vue de la",
+    ],
+)
+def test_every_variant_appears_in_the_corpus(many_certificates, fragment):
+    assert any(fragment in doc.text for doc in many_certificates)
+
+
+@pytest.mark.parametrize("fragment", ["Chauffage : ", "Travaux|TRAVAUX", "en vue de la|acquéreur"])
+def test_optional_parts_are_sometimes_absent(many_certificates, fragment):
+    assert any(not re.search(fragment, doc.text) for doc in many_certificates)
+
+
+def test_no_article_headings(many_certificates):
+    assert not any("ARTICLE" in doc.text or "\nI. " in doc.text for doc in many_certificates)
+
+
+def test_wording_does_not_change_the_values():
+    def values(style):
+        fake = Faker("fr_FR")
+        fake.seed_instance(5)
+        builder = DocumentBuilder()
+        EnergyCertificateGenerator()._compose(
+            builder, fake, random.Random(5), TextVariation(random.Random(style), style=style)
+        )
+        doc = builder.build(
+            doc_id="energy_certificate-00000", doc_type=DocumentType.ENERGY_CERTIFICATE, seed=5
+        )
+        return {e.role: (e.value, e.normalized) for e in doc.ground_truth.entities}
+
+    reference = values(HeadingStyle.PLAIN)
+    for style in HeadingStyle:
+        assert values(style) == reference
 
 
 def test_every_entity_matches_its_span(certificates):
@@ -97,14 +156,12 @@ def test_business_rules_hold(certificates):
         assert expires == _add_years(issued, 10)
 
 
-def test_stated_class_matches_stated_values(certificates):
-    pattern = re.compile(
-        r"énergie primaire : (\d+) kWh.*?effet de serre : (\d+) kg.*?Classe énergétique : ([A-G])",
-        re.DOTALL,
-    )
+def test_stated_class_matches_stated_values(many_certificates):
     classes = set()
-    for doc in certificates:
-        primary_energy, emissions, stated = pattern.search(doc.text).groups()
+    for doc in many_certificates:
+        (primary_energy,) = re.findall(r"(\d+) kWh/m²/an", doc.text)
+        (emissions,) = re.findall(r"(\d+) kg CO2/m²/an", doc.text)
+        (stated,) = _energy_certificate.STATED_CLASS.findall(doc.text)
         assert stated == energy_class(Decimal(primary_energy), Decimal(emissions))
         classes.add(stated)
     assert len(classes) >= 4  # the corpus covers several classes, not a single one
@@ -140,7 +197,7 @@ class _SameNameFirst:
         self._names = iter(["Jean Dupont", "Jean Dupont", "Marie Martin"])
 
     def name(self):
-        return next(self._names)
+        return next(self._names, "Paul Petit")
 
     def company(self):
         return "Diag Conseil"
