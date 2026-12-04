@@ -5,7 +5,7 @@ import unicodedata
 import pytest
 from pydantic import ValidationError
 
-from actadoc.ingestion._normalize import TextNormalizer
+from actadoc.ingestion import TextNormalizer
 
 DEFAULT = TextNormalizer()
 

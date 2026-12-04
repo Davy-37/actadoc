@@ -5,8 +5,7 @@ import random
 import pytest
 from pydantic import ValidationError
 
-from actadoc.ingestion._errors import ErrorCounts, cer, char_errors, wer, word_errors
-from actadoc.ingestion._normalize import TextNormalizer
+from actadoc.ingestion import ErrorCounts, TextNormalizer, cer, char_errors, wer, word_errors
 
 
 def counts(s, d, i, n):
