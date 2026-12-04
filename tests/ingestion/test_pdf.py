@@ -1,0 +1,114 @@
+"""Reading text layers and routing the pages of a PDF file."""
+
+import pytest
+from pypdf import PdfWriter
+
+from actadoc.generation import DocumentType, generate_documents, render_pdf, scan_pdf
+from actadoc.ingestion._pdf import PdfReadError, read_text_layers, route_pdf
+from actadoc.ingestion._routing import TextSource
+
+
+@pytest.fixture(scope="module")
+def lease():
+    return generate_documents(DocumentType.LEASE, n=1, seed=42)[0]
+
+
+@pytest.fixture(scope="module")
+def native(lease, tmp_path_factory):
+    return render_pdf(lease, tmp_path_factory.mktemp("native") / "lease-00000.pdf")
+
+
+@pytest.fixture(scope="module")
+def scanned(native, tmp_path_factory):
+    out = tmp_path_factory.mktemp("scanned") / "lease-00000.scan.pdf"
+    scan_pdf(native, out, doc_id="lease-00000", level="light", seed=1, dpi=72)
+    return out
+
+
+def write_pdf(path, *sources, password=None, owner_password=None):
+    """Write a PDF made of the pages of ``sources``, optionally encrypted."""
+    writer = PdfWriter()
+    for source in sources:
+        writer.append(source)
+    if password is not None or owner_password is not None:
+        writer.encrypt(user_password=password or "", owner_password=owner_password)
+    writer.write(path)
+    return path
+
+
+def test_native_text_layer_has_the_generated_words(lease, native):
+    layers = read_text_layers(native)
+    assert len(layers) == 1
+    assert layers[0].split() == lease.text.split()
+
+
+def test_line_breaks_are_normalized(native):
+    assert "\r" not in read_text_layers(native)[0]
+
+
+def test_scanned_page_has_no_text_layer(scanned):
+    assert read_text_layers(scanned) == [""]
+
+
+def test_native_pdf_is_routed_to_its_text_layer(native):
+    [page] = route_pdf(native)
+    assert (page.number, page.source) == (1, TextSource.NATIVE)
+    assert page.text_layer == read_text_layers(native)[0]
+
+
+def test_scanned_pdf_is_routed_to_ocr(scanned):
+    [page] = route_pdf(scanned)
+    assert (page.number, page.source, page.text_layer) == (1, TextSource.OCR, "")
+
+
+def test_mixed_pdf_is_routed_page_by_page(native, scanned, tmp_path):
+    mixed = write_pdf(tmp_path / "mixed.pdf", native, scanned, native)
+    pages = route_pdf(mixed)
+    assert [p.number for p in pages] == [1, 2, 3]
+    assert [p.source for p in pages] == [TextSource.NATIVE, TextSource.OCR, TextSource.NATIVE]
+
+
+def test_threshold_is_passed_to_the_routing_rule(native):
+    [page] = route_pdf(native, min_chars=100_000)
+    assert page.source is TextSource.OCR
+
+
+def test_invalid_threshold_is_rejected(native):
+    with pytest.raises(ValueError, match="min_chars"):
+        route_pdf(native, min_chars=0)
+
+
+def test_pdf_with_owner_password_only_is_readable(native, tmp_path):
+    protected = write_pdf(tmp_path / "owner.pdf", native, owner_password="owner")
+    assert route_pdf(protected)[0].source is TextSource.NATIVE
+
+
+def test_missing_file_is_rejected(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        route_pdf(tmp_path / "missing.pdf")
+
+
+def test_directory_is_rejected(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        route_pdf(tmp_path)
+
+
+def test_file_that_is_not_a_pdf_is_rejected(tmp_path):
+    path = tmp_path / "notes.pdf"
+    path.write_text("not a PDF", encoding="utf-8")
+    with pytest.raises(PdfReadError, match="cannot read"):
+        route_pdf(path)
+
+
+def test_pdf_without_pages_is_rejected(tmp_path):
+    with pytest.raises(PdfReadError):
+        route_pdf(write_pdf(tmp_path / "empty.pdf"))
+
+
+def test_pdf_with_user_password_is_rejected(native, tmp_path):
+    with pytest.raises(PdfReadError, match="password"):
+        route_pdf(write_pdf(tmp_path / "locked.pdf", native, password="secret"))
+
+
+def test_read_error_is_a_value_error():
+    assert issubclass(PdfReadError, ValueError)
