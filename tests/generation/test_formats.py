@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 
 from actadoc.generation._formats import (
+    city_of,
     format_amount,
     format_cadastral_reference,
     format_date,
@@ -86,3 +87,16 @@ def test_invalid_cadastral_section_is_rejected(section):
 def test_invalid_parcel_number_is_rejected(number):
     with pytest.raises(ValueError, match="parcel number"):
         format_cadastral_reference("AB", number)
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("2, rue Édith Bodin, 26832 GoncalvesVille", "GoncalvesVille"),
+        ("avenue Gérard, 97354 Saint-Martin-de-Ré", "Saint-Martin-de-Ré"),
+        ("1 rue de la Paix", None),
+        ("75002", None),
+    ],
+)
+def test_city_of(address, expected):
+    assert city_of(address) == expected

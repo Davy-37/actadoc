@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -140,3 +141,30 @@ def format_cadastral_reference(section: str, number: int) -> tuple[str, str]:
     if not 1 <= number <= 9999:
         raise ValueError(f"parcel number must be between 1 and 9999, got {number}")
     return f"section {section} n° {number}", f"{section:0>2}{number:04d}"
+
+
+_POSTCODE_AND_CITY = re.compile(r"\b\d{5} (.+)$")
+
+
+def city_of(address: str) -> str | None:
+    """Return the city of a French address, written after its 5-digit postcode.
+
+    Parameters
+    ----------
+    address : str
+        Address on one line, ending with the postcode and the city.
+
+    Returns
+    -------
+    str or None
+        City, or ``None`` if the address does not end with a postcode and a city.
+
+    Examples
+    --------
+    >>> city_of("1 rue de la Paix, 75002 Paris")
+    'Paris'
+    >>> city_of("1 rue de la Paix") is None
+    True
+    """
+    match = _POSTCODE_AND_CITY.search(address)
+    return match.group(1) if match else None

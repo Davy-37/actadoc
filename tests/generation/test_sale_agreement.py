@@ -7,13 +7,16 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from faker import Faker
 
 from actadoc.generation import (
     DocumentBuilder,
     DocumentType,
     EntityType,
+    HeadingStyle,
     SaleAgreementGenerator,
     TextVariation,
+    _sale_agreement,
     document_seed,
     generate_documents,
     get_generator,
@@ -68,10 +71,87 @@ def test_lease_and_sale_agreement_seeds_differ():
     )
 
 
-def test_every_agreement_has_the_expected_entities_in_order(agreements):
+def test_every_agreement_has_each_expected_entity_once(agreements):
     for doc in agreements:
-        assert [e.role for e in doc.ground_truth.entities] == EXPECTED_ROLES
+        roles = [e.role for e in doc.ground_truth.entities]
+        assert sorted(roles) == sorted(EXPECTED_ROLES)
+        assert roles.index("seller") < roles.index("buyer")
+        assert roles[-1] == "signature_date"
         assert doc.ground_truth.doc_type is DocumentType.SALE_AGREEMENT
+
+
+@pytest.fixture(scope="module")
+def many_agreements():
+    return generate_documents(DocumentType.SALE_AGREEMENT, n=300, seed=3)
+
+
+def test_section_order_varies(many_agreements):
+    orders = {
+        tuple(
+            e.role
+            for e in doc.ground_truth.entities
+            if e.role in {"loan_contingency", "deed_deadline"}
+        )
+        for doc in many_agreements
+    }
+    assert orders == {("loan_contingency", "deed_deadline"), ("deed_deadline", "loan_contingency")}
+
+
+@pytest.mark.parametrize(
+    "fragment",
+    [
+        *_sale_agreement._TITLES,
+        "I. ",
+        "1. ",
+        "ARTICLE 1 - ",
+        "Lot n° ",
+        "Surface habitable : ",
+        "kWh/m²/an",
+        "Maître ",
+        "DÉLAI DE RÉTRACTATION",
+        "Fait à ",
+        "(lu et approuvé)",
+    ],
+)
+def test_every_variant_appears_in_the_corpus(many_agreements, fragment):
+    assert any(fragment in doc.text for doc in many_agreements)
+
+
+@pytest.mark.parametrize(
+    "fragment",
+    ["Lot n° ", "Surface habitable : ", "kWh/m²/an", "Maître ", "DÉLAI DE RÉTRACTATION"],
+)
+def test_optional_parts_are_sometimes_absent(many_agreements, fragment):
+    assert any(fragment not in doc.text for doc in many_agreements)
+
+
+def test_habitable_area_is_larger_than_the_carrez_area(many_agreements):
+    found = 0
+    for doc in many_agreements:
+        match = re.search(r"Surface habitable : (\d+),(\d) m²", doc.text)
+        if match:
+            found += 1
+            habitable = Decimal(f"{match[1]}.{match[2]}")
+            assert habitable > Decimal(by_role(doc)["living_area"].normalized)
+    assert found > 0
+
+
+def test_wording_does_not_change_the_values():
+    def values(style):
+        fake = Faker("fr_FR")
+        fake.seed_instance(5)
+        builder = DocumentBuilder()
+        SaleAgreementGenerator()._compose(
+            builder, fake, random.Random(5), TextVariation(random.Random(style), style=style)
+        )
+        doc = builder.build(
+            doc_id="sale_agreement-00000", doc_type=DocumentType.SALE_AGREEMENT, seed=5
+        )
+        return {e.role: (e.value, e.normalized) for e in doc.ground_truth.entities}
+
+    reference = values(HeadingStyle.ROMAN)
+    for style in HeadingStyle:
+        assert values(style) == reference
 
 
 def test_every_entity_matches_its_span(agreements):
@@ -135,6 +215,9 @@ class _SameNameFirst:
 
     def address(self):
         return "1 rue de la Paix\n75002 Paris"
+
+    def last_name(self):
+        return "Durand"
 
 
 def test_buyer_name_is_redrawn_when_equal_to_seller():
