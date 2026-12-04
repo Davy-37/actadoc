@@ -115,3 +115,95 @@ def deskew(image: Image, max_angle: float = 5.0) -> Image:
     if angle == 0.0:
         return image.copy()
     return _rotate(image, -angle)
+
+
+def median_denoise(image: Image, kernel: int = 3) -> Image:
+    """Remove isolated noisy pixels with a median filter.
+
+    Parameters
+    ----------
+    image : numpy.ndarray
+        Grayscale page, 2-D ``uint8``.
+    kernel : int, default=3
+        Odd size of the square neighbourhood, ``>= 3``. Larger kernels
+        remove more noise but thin or break small characters.
+
+    Returns
+    -------
+    numpy.ndarray
+        Filtered page, same shape.
+
+    Raises
+    ------
+    ValueError
+        If ``image`` is not a non-empty 2-D ``uint8`` array, or ``kernel``
+        is not an odd number ``>= 3``.
+    """
+    _check(image)
+    if kernel < 3 or kernel % 2 == 0:
+        raise ValueError(f"kernel must be an odd number >= 3, got {kernel}")
+    return np.asarray(cv2.medianBlur(image, kernel), dtype=np.uint8)
+
+
+def otsu_binarize(image: Image) -> Image:
+    """Turn a page into black and white with one threshold for the whole page.
+
+    The threshold is chosen by Otsu's method, which separates the two
+    groups of gray levels (ink, paper) best.
+
+    Parameters
+    ----------
+    image : numpy.ndarray
+        Grayscale page, 2-D ``uint8``.
+
+    Returns
+    -------
+    numpy.ndarray
+        Page with values ``0`` (ink) and ``255`` (paper), same shape.
+
+    Raises
+    ------
+    ValueError
+        If ``image`` is not a non-empty 2-D ``uint8`` array.
+    """
+    _check(image)
+    _, binary = cv2.threshold(image, 0, WHITE, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return np.asarray(binary, dtype=np.uint8)
+
+
+def adaptive_binarize(image: Image, block_size: int = 51, offset: float = 15.0) -> Image:
+    """Turn a page into black and white with a threshold computed per neighbourhood.
+
+    Each pixel is compared with the Gaussian-weighted mean of its
+    ``block_size`` neighbourhood minus ``offset``. Unlike a single
+    threshold, this keeps the paper white where the lighting is darker.
+
+    Parameters
+    ----------
+    image : numpy.ndarray
+        Grayscale page, 2-D ``uint8``.
+    block_size : int, default=51
+        Odd size of the neighbourhood in pixels, ``>= 3``; about two text
+        lines at 300 dpi.
+    offset : float, default=15.0
+        Gray levels subtracted from the local mean; higher values keep
+        more pixels white.
+
+    Returns
+    -------
+    numpy.ndarray
+        Page with values ``0`` (ink) and ``255`` (paper), same shape.
+
+    Raises
+    ------
+    ValueError
+        If ``image`` is not a non-empty 2-D ``uint8`` array, or
+        ``block_size`` is not an odd number ``>= 3``.
+    """
+    _check(image)
+    if block_size < 3 or block_size % 2 == 0:
+        raise ValueError(f"block_size must be an odd number >= 3, got {block_size}")
+    binary = cv2.adaptiveThreshold(
+        image, WHITE, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, block_size, offset
+    )
+    return np.asarray(binary, dtype=np.uint8)
