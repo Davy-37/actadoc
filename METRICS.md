@@ -7,6 +7,7 @@ Valeurs mesurées, avec leur date et leur protocole. Une case vide correspond à
 | OCR | CER sans prétraitement (Tesseract, tous types) | 0,27 % `clean` · 0,26 % `light` · 3,17 % `medium` · 14,25 % `heavy` | 2026-12-04 | [OCR](#ocr-sans-prétraitement), 2 400 pages |
 | OCR | CER avec prétraitement `deskew+median+otsu` (tous types) | 0,24 % `clean` · 0,26 % `light` · 3,31 % `medium` · 13,41 % `heavy` | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus de test |
 | OCR | Gain relatif du prétraitement | CER −4,1 % sur toutes les pages (−6 % `heavy`, +5 % `medium`) ; temps −39 % | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus de test |
+| Corpus | Difficulté : exactitude TF-IDF sur 20 mots consécutifs | 86,6 % (corpus 2.0 ; 92,2 % en 1.0) ; 100 % sur document entier | 2026-12-04 | [Difficulté du corpus](#difficulté-du-corpus) |
 | Classification | Exactitude, référence TF-IDF | | | |
 | Classification | Exactitude, CamemBERT affiné | | | |
 | Classification | F1 macro du modèle retenu | | | |
@@ -29,7 +30,7 @@ Valeurs mesurées, avec leur date et leur protocole. Une case vide correspond à
 
 Composition du corpus sur lequel les blocs suivants sont évalués. Les tableaux sont produits par `scripts/corpus_stats.py` ; relancer la commande après toute modification d'un générateur.
 
-Measured on 2026-12-04, after the text variation of the 3 document types (#44, #45, #46): 200 documents per type, corpus seed 42, Faker 40.63.0. Command: `python scripts/corpus_stats.py --n 200 --seed 42`.
+Measured on 2026-12-04: corpus version 2.0 (text variation of the 3 document types, #44, #45, #46), 200 documents per type, corpus seed 42, Faker 40.63.0. Command: `python scripts/corpus_stats.py --n 200 --seed 42`.
 
 | Type | Documents | Words (min / mean / max) | PDF pages (min / mean / max) | Entities |
 |---|---|---|---|---|
@@ -69,6 +70,51 @@ Lecture :
 - **Types d'entités déséquilibrés** : les références cadastrales n'existent que dans les compromis de vente (200 occurrences, contre 1 400 montants). Le F1 d'extraction sera donc publié par type d'entité, pas seulement en moyenne.
 - **Classes DPE** : 48 % de F et G, contre environ 17 % dans le parc français ; distribution non réaliste, connue (voir LIMITATIONS.md).
 - **Dégradations** : rotation, éclairage, bruit et JPEG touchent toutes les pages dès le niveau `light` (avec des amplitudes croissantes) ; pli, tampon et flou distinguent `medium` (environ une page sur deux) de `heavy` (toutes les pages).
+
+## Difficulté du corpus
+
+Le corpus doit empêcher un classifieur de reconnaître le type d'un document à quelques phrases fixes. Indicateurs produits par `scripts/corpus_difficulty.py` : vocabulaire partagé entre types, et exactitude d'une régression logistique sur TF-IDF entraînée sur des documents entiers (graine 1) et testée sur d'autres documents (graine 42), entiers puis réduits à des extraits de mots consécutifs. Trois types : le hasard donne 33 %.
+
+### Corpus 2.0 (actuel)
+
+Measured on 2026-12-04: corpus version 2.0, 200 documents per type, training seed 1, test seed 42; 600 training and 600 held-out documents; TF-IDF and logistic regression, scikit-learn 1.9.1; 5 excerpts per held-out document, excerpt seed 0. Command: `python scripts/corpus_difficulty.py --n 200 --train-seed 1 --test-seed 42 --lengths 5 20 50 --excerpts 5`.
+
+| Type | Distinct words | Also used by another type | Only in this type |
+|---|---|---|---|
+| `lease` | 759 | 630 (83%) | 129 |
+| `sale_agreement` | 880 | 641 (73%) | 239 |
+| `energy_certificate` | 749 | 633 (85%) | 116 |
+
+| Test input | Accuracy |
+|---|---|
+| Full document | 100.0% |
+| 5 consecutive words | 59.1% |
+| 20 consecutive words | 86.6% |
+| 50 consecutive words | 99.6% |
+
+### Corpus 1.0 (modèle unique par type, avant #43)
+
+Measured on 2026-12-04: corpus version 1.0, same seeds and settings. Documents written by the generators of commit `5b7eddf` (`git worktree add <dir> 5b7eddf`, then `PYTHONPATH=src python scripts/generate_corpus.py --type <type> --n 200 --seed <1 or 42> --out <corpus>/seed<seed>/<type>` in that folder), then read with `python scripts/corpus_difficulty.py --train-dir <corpus>/seed1 --test-dir <corpus>/seed42 --lengths 5 20 50 --excerpts 5`.
+
+| Type | Distinct words | Also used by another type | Only in this type |
+|---|---|---|---|
+| `lease` | 687 | 587 (85%) | 100 |
+| `sale_agreement` | 799 | 587 (73%) | 212 |
+| `energy_certificate` | 670 | 595 (89%) | 75 |
+
+| Test input | Accuracy |
+|---|---|
+| Full document | 100.0% |
+| 5 consecutive words | 66.0% |
+| 20 consecutive words | 92.2% |
+| 50 consecutive words | 100.0% |
+
+Lecture :
+
+- **Sur un document entier, le type se reconnaît toujours (100 % en 1.0 comme en 2.0).** Les trois types ne parlent pas des mêmes choses (loyer et bailleur, prix et condition suspensive, consommation d'énergie), ce qui vaut aussi pour les documents réels. La variation du texte ne pouvait pas rendre cette tâche difficile ; elle retire les phrases fixes sur lesquelles un modèle pouvait s'appuyer.
+- **Sur des extraits courts, la tâche devient plus difficile en 2.0** : 59,1 % au lieu de 66,0 % sur 5 mots, 86,6 % au lieu de 92,2 % sur 20 mots.
+- **Le vocabulaire s'agrandit** (de 670–799 à 749–880 mots distincts par type) et la part partagée avec les autres types reste du même ordre (73 à 85 %).
+- **Conséquence pour la classification (#4)** : l'exactitude sur des documents synthétiques entiers ne départagera pas TF-IDF et CamemBERT. La comparaison portera sur des extraits, sur le texte OCR des scans dégradés et sur le corpus réel (#6).
 
 ## OCR sans prétraitement
 
