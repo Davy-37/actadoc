@@ -1,6 +1,6 @@
 # PDF ingestion
 
-Status: **in progress**. Page routing and native text extraction are implemented (#34). Text quality metrics (#35), OCR (#36) and image preprocessing (#37) are planned.
+Status: **in progress**. Page routing, native text extraction (#34) and text quality metrics (#35) are implemented. OCR (#36) and image preprocessing (#37) are planned.
 
 ## Purpose
 
@@ -52,16 +52,46 @@ Checked by the tests on generated documents of the 3 types: every page of a nati
 
 `PdfReadError` is a subclass of `ValueError`. A PDF protected by an owner password only (printing or copying restricted) opens without a password and is read normally.
 
+## Text quality metrics
+
+The OCR and the preprocessing are judged by comparing their output with the generated text of the document.
+
+```python
+from actadoc.ingestion import TextNormalizer, cer, char_errors, wer
+
+cer("Loyer : 850 €", "Loyer : 850 C")   # 1 error / 13 characters = 0.077
+wer("Loyer : 850 €", "Loyer : 850 C")   # 1 error / 4 words = 0.25
+
+# corpus rate: add the counts, then divide once
+total = sum(char_errors(reference, ocr) for reference, ocr in pages)
+total.rate
+```
+
+| Function | Returns |
+|---|---|
+| `char_errors(reference, hypothesis)` | `ErrorCounts`: character substitutions, deletions, insertions, reference length |
+| `word_errors(reference, hypothesis)` | `ErrorCounts` on whitespace-separated words |
+| `cer(reference, hypothesis)` | `char_errors(...).rate` |
+| `wer(reference, hypothesis)` | `word_errors(...).rate` |
+
+Definitions (ADR 0004):
+
+- **Rate** = (substitutions + deletions + insertions) / reference length, from a minimal edit script (Levenshtein distance). `0.0` means identical texts; the rate can exceed `1.0` when the hypothesis adds many characters.
+- **Normalization** is applied to both texts first. By default (`DEFAULT_NORMALIZER`) it only applies Unicode NFC and turns every run of whitespace, line breaks included, into one space: layout differences are not errors. Case, accents and punctuation count. `TextNormalizer(lowercase=True, remove_accents=True, remove_punctuation=True)` removes them; any result reported with options says which ones.
+- **Words** are whitespace-separated tokens, so `signé.` and `signé` are different words unless punctuation is removed.
+- **Corpus rate** is the sum of the errors divided by the sum of the reference lengths (add `ErrorCounts` with `+` or `sum`), not the mean of page rates: a 180-word page weighs twice as much as a 90-word one.
+- **Empty reference**: the counts are valid (only insertions), but `rate` raises `ValueError`, since the rate is undefined.
+
 ## Design
 
-Recorded in [ADR 0003](adr/0003-page-routing.md).
+Recorded in [ADR 0003](adr/0003-page-routing.md) (routing) and [ADR 0004](adr/0004-text-error-rates.md) (error rates).
 
 - **Pure core, input/output at the edge.** `_routing.py` holds the decision (`route_page`) and the `RoutedPage` model, with no file access; `_pdf.py` reads the file with pypdfium2 and calls it. The rule is tested without any PDF.
 - **Library exceptions do not leak.** `pypdfium2.PdfiumError` is converted to `PdfReadError`, so callers do not depend on the PDF library.
+- **rapidfuzz** (MIT, compiled) computes edit scripts: about 10 ms for a page of 1,100 characters, against 0.27 s for a pure Python implementation, which the tests keep as a reference to check it.
 - **pypdfium2** reads the text layer. It is already used to rasterize pages in the generation block, and its licence (BSD/Apache) is compatible with MIT; PyMuPDF is AGPL.
 
 ## Planned
 
-- CER and WER between a reference text and an OCR output (#35).
 - `OcrEngine` interface, Tesseract engine and baseline error per scan level (#36).
 - OpenCV preprocessing (deskew, denoise, binarization) and its measured gain (#37).
