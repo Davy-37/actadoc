@@ -18,6 +18,7 @@ from actadoc.generation._formats import (
     format_surface,
 )
 from actadoc.generation._schema import DocumentType, EntityType
+from actadoc.generation._variation import TextVariation
 
 # Range of signature dates, fixed so that the corpus does not depend on the run date.
 _FIRST_SIGNATURE = date(2024, 1, 1)
@@ -60,7 +61,9 @@ class SaleAgreementGenerator(DocumentGenerator):
     distinction is documented in ``LIMITATIONS.md``.
     """
 
-    def _compose(self, builder: DocumentBuilder, fake: Faker, rng: random.Random) -> None:
+    def _compose(
+        self, builder: DocumentBuilder, fake: Faker, rng: random.Random, text: TextVariation
+    ) -> None:
         """Write a sale agreement into ``builder``."""
         seller = fake.name()
         buyer = fake.name()

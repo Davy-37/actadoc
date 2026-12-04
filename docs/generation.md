@@ -54,9 +54,9 @@ Example: first lease of `generate_documents(DocumentType.LEASE, n=1, seed=42)` (
   "seed": 1882777570,
   "entities": [
     {"label": "party", "role": "landlord", "value": "Hélène Fischer",
-     "normalized": null, "start": 193, "end": 207},
+     "normalized": null, "start": 168, "end": 182},
     {"label": "amount", "role": "rent", "value": "1 376,00 €",
-     "normalized": "1376.00", "start": 655, "end": 665}
+     "normalized": "1376.00", "start": 501, "end": 511}
   ],
   "schema_version": "1.0"
 }
@@ -75,7 +75,7 @@ Invariants enforced by validation: offsets match the value length, entities are 
 
 ## Residential leases
 
-Model: standard unfurnished lease (law n° 89-462 of 6 July 1989). Entities, in reading order:
+Model: standard unfurnished lease (law n° 89-462 of 6 July 1989). Each entity appears once; the landlord comes before the tenant and the signature date ends the document, the order of the other sections varies (see [Text variation](#text-variation)).
 
 | Role | Type | Generation rule |
 |---|---|---|
@@ -87,6 +87,19 @@ Model: standard unfurnished lease (law n° 89-462 of 6 July 1989). Entities, in 
 | `security_deposit` | amount | equal to one month of rent excluding charges (legal maximum for an unfurnished lease) |
 | `termination` | termination_clause | one of 2 wordings (six-week notice after a payment order) |
 | `signature_date` | date | between 1 January 2024 and mid-2026 |
+
+Wording and layout that vary between leases:
+
+| Part | Variants |
+|---|---|
+| Title | `CONTRAT DE LOCATION`, `BAIL D'HABITATION`, `CONTRAT DE BAIL`, `BAIL À USAGE D'HABITATION` |
+| Subtitle, legal mention | 3 each |
+| Parties, premises, term, rent, deposit, closing | 2 or 3 phrasings each (sentence or `Label : value` form) |
+| Section order | term section before or after the financial section |
+| Deposit | own heading, or a paragraph of the financial section (30 %) |
+| Optional parts | payment day (50 %), inventory of fixtures (50 %), technical diagnostics with an energy class (40 %), signature block (60 %) |
+
+The energy class of the optional diagnostics section is computed with `energy_class` from values drawn on the wording stream; it is not annotated, as in the certificates.
 
 ## Sale agreements
 
@@ -129,6 +142,14 @@ Primary energy (50 to 550 kWh/m²/year), emissions and the energy class are writ
 The stated class always matches the stated values, so that the anomaly block (#10) can later alter one of them and check that the inconsistency is detected.
 
 Example (`seed=42`, first document): 194 kWh/m²/year and 37 kg CO2/m²/year give class D; costs `720,00 €` (offsets 531–539) to `1 090,00 €` (543–553).
+
+## Text variation
+
+Every generator receives a `TextVariation` with the builder, Faker and the value generator. It chooses the heading style of the document (`I.`, `1.`, `ARTICLE 1 -` or no number, always in capital letters), one of several equivalent phrasings (`pick`), whether an optional part is included (`maybe`) and the order of sections whose order is free (`shuffled`).
+
+Its choices come from a second random stream, `random.Random(f"text-variation-{seed}")`, separate from the value stream `random.Random(seed)`. Adding a phrasing therefore does not change any value of the corpus: the 200 leases of seed 42 have the same entity values before and after the variation was added; only the offsets moved. Reasons and alternatives: [ADR 0007](adr/0007-text-variation.md).
+
+Variation is in place for leases (#44); sale agreements (#45) and certificates (#46) still use one template.
 
 ## PDF rendering
 
@@ -196,7 +217,8 @@ The degradation rates are drawn exactly as `scan_pdf` draws them (one generator 
 | `_builder.py` | `DocumentBuilder`: assembles text and computes offsets (Builder pattern) |
 | `_base.py` | `DocumentGenerator` skeleton (Template Method), registry and factory, seeding, `generate_documents` |
 | `_formats.py` | French formatting of amounts, dates, surfaces and cadastral references, shared by all document types |
-| `_lease.py` | `LeaseGenerator`, the lease template |
+| `_variation.py` | `TextVariation` and `HeadingStyle`: wording and layout choices on a separate random stream |
+| `_lease.py` | `LeaseGenerator`, the lease template and its variants |
 | `_sale_agreement.py` | `SaleAgreementGenerator`, the sale agreement template |
 | `_energy_classes.py` | `energy_class`: DPE class from the 2021 double threshold, pure function reusable by the anomaly block |
 | `_energy_certificate.py` | `EnergyCertificateGenerator`, the DPE template |

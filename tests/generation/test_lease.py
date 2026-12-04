@@ -1,20 +1,27 @@
 """Reproducible generation of synthetic leases."""
 
+import random
 from collections import Counter
 from datetime import date
 from decimal import Decimal
 
 import pytest
+from faker import Faker
 
 from actadoc.generation import (
+    DocumentBuilder,
     DocumentGenerator,
     DocumentType,
     EntityType,
+    HeadingStyle,
     LeaseGenerator,
+    TextVariation,
+    _lease,
     document_seed,
     generate_documents,
     get_generator,
     register_generator,
+    to_html,
 )
 
 EXPECTED_ROLES = [
@@ -65,10 +72,74 @@ def test_a_document_can_be_regenerated_alone(leases):
     assert doc.ground_truth.seed == document_seed(DocumentType.LEASE, 42, 7)
 
 
-def test_every_lease_has_the_expected_entities_in_order(leases):
+def test_every_lease_has_each_expected_entity_once(leases):
     for doc in leases:
-        assert [e.role for e in doc.ground_truth.entities] == EXPECTED_ROLES
+        roles = [e.role for e in doc.ground_truth.entities]
+        assert sorted(roles) == sorted(EXPECTED_ROLES)
+        assert roles.index("landlord") < roles.index("tenant")
+        assert roles[-1] == "signature_date"
         assert doc.ground_truth.doc_type is DocumentType.LEASE
+
+
+@pytest.fixture(scope="module")
+def many_leases():
+    return generate_documents(DocumentType.LEASE, n=300, seed=3)
+
+
+def test_section_order_varies(many_leases):
+    orders = {
+        tuple(e.role for e in doc.ground_truth.entities if e.role in {"start_date", "rent"})
+        for doc in many_leases
+    }
+    assert orders == {("start_date", "rent"), ("rent", "start_date")}
+
+
+@pytest.mark.parametrize(
+    "fragment",
+    [
+        *_lease._TITLES,
+        "I. ",
+        "1. ",
+        "ARTICLE 1 - ",
+        "ÉTAT DES LIEUX",
+        "kWh/m²/an",
+        "de chaque mois",
+        "Fait à ",
+        "(lu et approuvé)",
+    ],
+)
+def test_every_variant_appears_in_the_corpus(many_leases, fragment):
+    assert any(fragment in doc.text for doc in many_leases)
+
+
+@pytest.mark.parametrize(
+    "fragment", ["ÉTAT DES LIEUX", "kWh/m²/an", "de chaque mois", "(lu et approuvé)"]
+)
+def test_optional_parts_are_sometimes_absent(many_leases, fragment):
+    assert any(fragment not in doc.text for doc in many_leases)
+
+
+def test_wording_does_not_change_the_values():
+    def values(style):
+        fake = Faker("fr_FR")
+        fake.seed_instance(5)
+        builder = DocumentBuilder()
+        LeaseGenerator()._compose(
+            builder, fake, random.Random(5), TextVariation(random.Random(style), style=style)
+        )
+        doc = builder.build(doc_id="lease-00000", doc_type=DocumentType.LEASE, seed=5)
+        return {e.role: (e.value, e.normalized) for e in doc.ground_truth.entities}
+
+    reference = values(HeadingStyle.ROMAN)
+    for style in HeadingStyle:
+        assert values(style) == reference
+
+
+def test_headings_are_rendered_as_section_titles(many_leases):
+    for doc in many_leases[:20]:
+        page = to_html(doc.text)
+        assert page.count("<h1>") == 1
+        assert page.count("<h2>") >= 5
 
 
 def test_every_entity_matches_its_span(leases):
@@ -136,7 +207,7 @@ def test_registering_a_type_twice_is_rejected():
 
         @register_generator(DocumentType.LEASE)
         class OtherLease(DocumentGenerator):
-            def _compose(self, builder, fake, rng):
+            def _compose(self, builder, fake, rng, text):
                 pass
 
 
@@ -154,11 +225,9 @@ class _SameNameFirst:
 
 
 def test_tenant_name_is_redrawn_when_equal_to_landlord():
-    import random
-
-    from actadoc.generation import DocumentBuilder
-
     builder = DocumentBuilder()
-    LeaseGenerator()._compose(builder, _SameNameFirst(), random.Random(0))
+    LeaseGenerator()._compose(
+        builder, _SameNameFirst(), random.Random(0), TextVariation(random.Random(0))
+    )
     roles = by_role(builder.build(doc_id="lease-00000", doc_type=DocumentType.LEASE, seed=0))
     assert (roles["landlord"].value, roles["tenant"].value) == ("Jean Dupont", "Marie Martin")

@@ -27,7 +27,8 @@ def test_writes_text_and_ground_truth(tmp_path, docs):
 def test_accents_are_written_as_utf8(tmp_path, docs):
     write_corpus(docs, tmp_path)
     raw = (tmp_path / "lease-00000.txt").read_bytes()
-    assert "DÉSIGNATION".encode() in raw
+    assert raw.decode("utf-8") == docs[0].text
+    assert not raw.isascii()
 
 
 def test_rewriting_is_idempotent(tmp_path, docs):

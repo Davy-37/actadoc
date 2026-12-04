@@ -47,6 +47,7 @@ from actadoc.generation._stats import (
     summarize,
     word_counts,
 )
+from actadoc.generation._variation import HeadingStyle, TextVariation
 
 __all__ = [
     "ENERGY_CLASSES",
@@ -62,12 +63,14 @@ __all__ = [
     "EntityType",
     "GeneratedDocument",
     "GroundTruth",
+    "HeadingStyle",
     "LeaseGenerator",
     "SaleAgreementGenerator",
     "ScanLevel",
     "ScanProfile",
     "ScanRecord",
     "Summary",
+    "TextVariation",
     "apply_operations",
     "count_pages",
     "document_seed",

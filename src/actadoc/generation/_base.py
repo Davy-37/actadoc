@@ -11,6 +11,7 @@ from faker import Faker
 
 from actadoc.generation._builder import DocumentBuilder, GeneratedDocument
 from actadoc.generation._schema import DocumentType
+from actadoc.generation._variation import TextVariation
 
 
 class DocumentGenerator(ABC):
@@ -18,7 +19,9 @@ class DocumentGenerator(ABC):
 
     :meth:`generate` fixes the steps shared by all document types (seeding,
     building, validation); subclasses only implement :meth:`_compose`, which
-    writes the content of their document type.
+    writes the content of their document type. Values (names, amounts, dates)
+    and wording (titles, phrasings, section order) come from two separate
+    random streams, so that adding a phrasing does not change the values.
 
     Parameters
     ----------
@@ -55,11 +58,13 @@ class DocumentGenerator(ABC):
         fake.seed_instance(seed)
         rng = random.Random(seed)
         builder = DocumentBuilder()
-        self._compose(builder, fake, rng)
+        self._compose(builder, fake, rng, TextVariation.for_document(seed))
         return builder.build(doc_id=doc_id, doc_type=self.doc_type, seed=seed)
 
     @abstractmethod
-    def _compose(self, builder: DocumentBuilder, fake: Faker, rng: random.Random) -> None:
+    def _compose(
+        self, builder: DocumentBuilder, fake: Faker, rng: random.Random, text: TextVariation
+    ) -> None:
         """Write the content of the document into ``builder``.
 
         Parameters
@@ -69,7 +74,9 @@ class DocumentGenerator(ABC):
         fake : faker.Faker
             Seeded Faker instance for names and addresses.
         rng : random.Random
-            Seeded random generator for numbers and choices.
+            Seeded random generator for the values (numbers, dates, clauses).
+        text : TextVariation
+            Seeded choices of wording and layout, from a separate stream.
         """
 
 
