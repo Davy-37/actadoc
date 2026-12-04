@@ -3,8 +3,7 @@
 import numpy as np
 import pytest
 
-from actadoc.ingestion import _ocr
-from actadoc.ingestion._ocr import OcrEngine, available_engines, get_engine, register_engine
+from actadoc.ingestion import OcrEngine, _ocr, available_engines, get_engine, register_engine
 
 
 class FakeEngine(OcrEngine):

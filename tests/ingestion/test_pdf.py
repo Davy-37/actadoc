@@ -5,8 +5,7 @@ import pytest
 from pypdf import PdfWriter
 
 from actadoc.generation import DocumentType, generate_documents, render_pdf, scan_pdf
-from actadoc.ingestion import PdfReadError, TextSource, read_text_layers, route_pdf
-from actadoc.ingestion._pdf import render_pages
+from actadoc.ingestion import PdfReadError, TextSource, read_text_layers, render_pages, route_pdf
 
 
 @pytest.fixture(scope="module")
