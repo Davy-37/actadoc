@@ -248,7 +248,7 @@ The degradation rates are drawn exactly as `scan_pdf` draws them (one generator 
 | `_lease.py` | `LeaseGenerator`, the lease template and its variants |
 | `_sale_agreement.py` | `SaleAgreementGenerator`, the sale agreement template and its variants |
 | `_energy_classes.py` | `energy_class`: DPE class from the 2021 double threshold, pure function reusable by the anomaly block |
-| `_energy_certificate.py` | `EnergyCertificateGenerator`, the DPE template |
+| `_energy_certificate.py` | `EnergyCertificateGenerator`, the DPE template and its variants |
 | `_render.py` | `to_html` (pure) and `render_pdf` (writes the PDF) |
 | `_degradation.py` | Image operations (rotate, noise, blur, JPEG, lighting, stamp, fold): pure functions on `uint8` pages |
 | `_scan.py` | Levels and profiles, typed operation records, `sample_operations` and `apply_operations` |

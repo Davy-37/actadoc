@@ -29,13 +29,13 @@ Valeurs mesurées, avec leur date et leur protocole. Une case vide correspond à
 
 Composition du corpus sur lequel les blocs suivants sont évalués. Les tableaux sont produits par `scripts/corpus_stats.py` ; relancer la commande après toute modification d'un générateur.
 
-Measured on 2026-12-04, after the text variation of leases (#44) and sale agreements (#45): 200 documents per type, corpus seed 42, Faker 40.63.0. Command: `python scripts/corpus_stats.py --n 200 --seed 42`.
+Measured on 2026-12-04, after the text variation of the 3 document types (#44, #45, #46): 200 documents per type, corpus seed 42, Faker 40.63.0. Command: `python scripts/corpus_stats.py --n 200 --seed 42`.
 
 | Type | Documents | Words (min / mean / max) | PDF pages (min / mean / max) | Entities |
 |---|---|---|---|---|
 | `lease` | 200 | 149 / 202.1 / 270 | 1 / 1.0 / 1 | 1800 |
 | `sale_agreement` | 200 | 155 / 201.0 / 248 | 1 / 1.0 / 1 | 1800 |
-| `energy_certificate` | 200 | 90 / 94.0 / 99 | 1 / 1.0 / 1 | 1400 |
+| `energy_certificate` | 200 | 83 / 117.7 / 154 | 1 / 1.0 / 1 | 1400 |
 
 | Entity type | `lease` | `sale_agreement` | `energy_certificate` | Total |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ Lecture :
 
 ## OCR sans prétraitement
 
-Mesure de référence de l'OCR, sur le corpus synthétique scanné aux 4 niveaux. Les baux et compromis mesurés ici sont ceux d'avant la variation du texte (#44, #45), à modèle unique ; la mesure sera refaite sur le corpus actuel dans #47. Réglages par défaut de Tesseract (non ajustés), sans prétraitement d'image : c'est la base de comparaison du prétraitement (#37). Définition des taux : [ADR 0004](docs/adr/0004-text-error-rates.md) (erreurs additionnées sur toutes les pages, puis divisées une fois).
+Mesure de référence de l'OCR, sur le corpus synthétique scanné aux 4 niveaux. Les documents mesurés ici sont ceux d'avant la variation du texte (#44, #45, #46), à modèle unique par type ; la mesure sera refaite sur le corpus actuel dans #47. Réglages par défaut de Tesseract (non ajustés), sans prétraitement d'image : c'est la base de comparaison du prétraitement (#37). Définition des taux : [ADR 0004](docs/adr/0004-text-error-rates.md) (erreurs additionnées sur toutes les pages, puis divisées une fois).
 
 Measured on 2026-12-04: 200 documents per type, corpus seed 42, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=3)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 200 --seed 42 --jobs 10`.
 
@@ -105,7 +105,7 @@ Lecture :
 
 ## OCR avec prétraitement
 
-Choix du prétraitement et des réglages de Tesseract selon le protocole de l'[ADR 0006](docs/adr/0006-ocr-preprocessing.md), fixé avant toute mesure : 18 configurations comparées sur un corpus de **validation** distinct (graine 7, 30 documents par type), une seule retenue, puis mesurée une fois sur le corpus de **test** (graine 42, celui de la mesure de référence). Validation et test ont été faits avant la variation du texte des baux et des compromis (#44, #45).
+Choix du prétraitement et des réglages de Tesseract selon le protocole de l'[ADR 0006](docs/adr/0006-ocr-preprocessing.md), fixé avant toute mesure : 18 configurations comparées sur un corpus de **validation** distinct (graine 7, 30 documents par type), une seule retenue, puis mesurée une fois sur le corpus de **test** (graine 42, celui de la mesure de référence). Validation et test ont été faits avant la variation du texte (#44, #45, #46).
 
 ### Résultat sur le corpus de test
 
