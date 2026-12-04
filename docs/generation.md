@@ -135,7 +135,7 @@ The habitable area is a second surface in the text that is not the labelled one:
 
 ## Energy performance certificates
 
-Model: DPE (*diagnostic de performance énergétique*) of a dwelling, 2021 method. Entities, in reading order:
+Model: DPE (*diagnostic de performance énergétique*) of a dwelling, 2021 method. Each entity appears once; the two costs and the two dates stay next to each other, the rest of the order varies.
 
 | Role | Type | Generation rule |
 |---|---|---|
@@ -154,7 +154,21 @@ Primary energy (50 to 550 kWh/m²/year), emissions and the energy class are writ
 
 The stated class always matches the stated values, so that the anomaly block (#10) can later alter one of them and check that the inconsistency is detected.
 
-Example (`seed=42`, first document): 194 kWh/m²/year and 37 kg CO2/m²/year give class D; costs `720,00 €` (offsets 531–539) to `1 090,00 €` (543–553).
+Example (`seed=42`, first document): 194 kWh/m²/year and 37 kg CO2/m²/year give class D; costs `720,00 €` (offsets 596–604) to `1 090,00 €` (608–618).
+
+Wording and layout that vary between certificates:
+
+| Part | Variants |
+|---|---|
+| Title | 4, e.g. `DIAGNOSTIC DE PERFORMANCE ÉNERGÉTIQUE (logement)`, `DPE - DIAGNOSTIC DE PERFORMANCE ÉNERGÉTIQUE` |
+| Headings | numbered `1.` or not; no `ARTICLE` or roman numbering, which certificates do not use |
+| Number label | `N° de diagnostic`, `Numéro ADEME`, `Référence du DPE` |
+| Identification block | 3 layouts: owner, surface or diagnostician first |
+| Energy block | 3 layouts; class labelled `Classe énergétique`, `Étiquette énergie` or `Classe DPE` |
+| Costs, dates | 3 phrasings each; dates at the top (40 %) or at the end |
+| Optional parts, not annotated | context: sale or rental with the buyer's or tenant's name (40 %), heating equipment (50 %), 1 to 3 recommended works (50 %) |
+
+The buyer or tenant named in the context is not a party of the certificate, so the name is not labelled `party`: only the owner and the diagnostician are. `STATED_CLASS` reads the stated class back from any layout; `energy_class_counts` uses it.
 
 ## Text variation
 
@@ -162,7 +176,7 @@ Every generator receives a `TextVariation` with the builder, Faker and the value
 
 Its choices come from a second random stream, `random.Random(f"text-variation-{seed}")`, separate from the value stream `random.Random(seed)`. Adding a phrasing therefore does not change any value of the corpus: the 200 leases of seed 42 have the same entity values before and after the variation was added; only the offsets moved. Reasons and alternatives: [ADR 0007](adr/0007-text-variation.md).
 
-Variation is in place for leases (#44) and sale agreements (#45); certificates (#46) still use one template.
+Variation is in place for the 3 document types (#44, #45, #46). A generator can restrict the heading styles it uses with its `heading_styles` attribute; certificates use only `1.` and unnumbered headings.
 
 ## PDF rendering
 
@@ -234,7 +248,7 @@ The degradation rates are drawn exactly as `scan_pdf` draws them (one generator 
 | `_lease.py` | `LeaseGenerator`, the lease template and its variants |
 | `_sale_agreement.py` | `SaleAgreementGenerator`, the sale agreement template and its variants |
 | `_energy_classes.py` | `energy_class`: DPE class from the 2021 double threshold, pure function reusable by the anomaly block |
-| `_energy_certificate.py` | `EnergyCertificateGenerator`, the DPE template |
+| `_energy_certificate.py` | `EnergyCertificateGenerator`, the DPE template and its variants |
 | `_render.py` | `to_html` (pure) and `render_pdf` (writes the PDF) |
 | `_degradation.py` | Image operations (rotate, noise, blur, JPEG, lighting, stamp, fold): pure functions on `uint8` pages |
 | `_scan.py` | Levels and profiles, typed operation records, `sample_operations` and `apply_operations` |

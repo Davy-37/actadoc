@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from pathlib import Path
 
 from actadoc.generation._builder import GeneratedDocument
@@ -14,12 +15,22 @@ body { font-family: serif; font-size: 11pt; line-height: 1.35; }
 h1 { font-size: 15pt; text-align: center; margin: 0 0 0.2em; }
 h2 { font-size: 11.5pt; margin: 1.1em 0 0.3em; }
 p { margin: 0 0 0.35em; text-align: justify; }
+.nowrap { white-space: nowrap; }
 """
+
+# Words containing a slash (units such as kWh/m²/an). Browsers may break a
+# line after "/", which would split the word in the PDF text layer.
+_SLASHED_WORD = re.compile(r"\S*/\S*")
 
 
 def _is_heading(line: str) -> bool:
     """Tell whether a line is a section title, written in capital letters."""
     return any(c.isalpha() for c in line) and line == line.upper()
+
+
+def _keep_slashed_words(escaped: str) -> str:
+    """Prevent line breaks inside words that contain a slash."""
+    return _SLASHED_WORD.sub(lambda m: f'<span class="nowrap">{m.group(0)}</span>', escaped)
 
 
 def to_html(text: str) -> str:
@@ -28,6 +39,8 @@ def to_html(text: str) -> str:
     The first non-empty line becomes the title, lines in capital letters
     become section headings, other lines become paragraphs. Empty lines are
     dropped. Text is escaped, so every line is shown exactly as written.
+    Words containing a slash (``kWh/m²/an``) are never split across lines,
+    so that the PDF text layer keeps them whole.
 
     Parameters
     ----------
@@ -49,7 +62,7 @@ def to_html(text: str) -> str:
     for line in text.split("\n"):
         if not line.strip():
             continue
-        escaped = html.escape(line, quote=False)
+        escaped = _keep_slashed_words(html.escape(line, quote=False))
         if not blocks:
             blocks.append(f"<h1>{escaped}</h1>")
         elif _is_heading(line):

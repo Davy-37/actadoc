@@ -11,7 +11,7 @@ from faker import Faker
 
 from actadoc.generation._builder import DocumentBuilder, GeneratedDocument
 from actadoc.generation._schema import DocumentType
-from actadoc.generation._variation import TextVariation
+from actadoc.generation._variation import HeadingStyle, TextVariation
 
 
 class DocumentGenerator(ABC):
@@ -32,9 +32,12 @@ class DocumentGenerator(ABC):
     ----------
     doc_type : DocumentType
         Type of document produced, set by each subclass.
+    heading_styles : tuple of HeadingStyle
+        Heading styles a document of this type may use; all by default.
     """
 
     doc_type: ClassVar[DocumentType]
+    heading_styles: ClassVar[tuple[HeadingStyle, ...]] = tuple(HeadingStyle)
 
     def __init__(self, locale: str = "fr_FR") -> None:
         self.locale = locale
@@ -58,7 +61,7 @@ class DocumentGenerator(ABC):
         fake.seed_instance(seed)
         rng = random.Random(seed)
         builder = DocumentBuilder()
-        self._compose(builder, fake, rng, TextVariation.for_document(seed))
+        self._compose(builder, fake, rng, TextVariation.for_document(seed, self.heading_styles))
         return builder.build(doc_id=doc_id, doc_type=self.doc_type, seed=seed)
 
     @abstractmethod

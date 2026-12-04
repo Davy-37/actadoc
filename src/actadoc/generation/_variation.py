@@ -56,21 +56,33 @@ class TextVariation:
         self._headings = 0
 
     @classmethod
-    def for_document(cls, seed: int) -> TextVariation:
+    def for_document(
+        cls, seed: int, styles: Sequence[HeadingStyle] = tuple(HeadingStyle)
+    ) -> TextVariation:
         """Create the variation of the document with this seed.
 
         Parameters
         ----------
         seed : int
             Seed of the document.
+        styles : sequence of HeadingStyle, default=all styles
+            Heading styles allowed for this document type, not empty.
 
         Returns
         -------
         TextVariation
             Variation drawn from a stream derived from ``seed`` but distinct
             from ``random.Random(seed)``.
+
+        Raises
+        ------
+        ValueError
+            If ``styles`` is empty.
         """
-        return cls(random.Random(f"text-variation-{seed}"))
+        if not styles:
+            raise ValueError("styles must not be empty")
+        rng = random.Random(f"text-variation-{seed}")
+        return cls(rng, style=rng.choice(list(styles)))
 
     def heading(self, title: str) -> str:
         """Return the next section heading, numbered in the document's style.

@@ -9,6 +9,14 @@ def body(page):
     return page.split("<body>\n", 1)[1].split("\n</body>", 1)[0].split("\n")
 
 
+def test_words_with_a_slash_are_not_split_across_lines():
+    lines = body(to_html("T\nIl émet 37 kg CO2/m²/an et/ou plus."))
+    assert lines[1] == (
+        '<p>Il émet 37 kg <span class="nowrap">CO2/m²/an</span> '
+        '<span class="nowrap">et/ou</span> plus.</p>'
+    )
+
+
 def test_first_line_is_the_title_and_capital_lines_are_headings():
     text = "CONTRAT DE LOCATION\nLogement nu\n\nI. DÉSIGNATION DES PARTIES\nEntre les soussignés :"
     assert body(to_html(text)) == [
