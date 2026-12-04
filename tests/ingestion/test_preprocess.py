@@ -5,13 +5,13 @@ import pytest
 
 from actadoc.generation import DocumentType, generate_documents, render_pdf, scan_pdf
 from actadoc.generation._degradation import rotate
-from actadoc.ingestion._pdf import render_pages
-from actadoc.ingestion._preprocess import (
+from actadoc.ingestion import (
     adaptive_binarize,
     deskew,
     estimate_skew,
     median_denoise,
     otsu_binarize,
+    render_pages,
 )
 
 TOLERANCE = 0.15  # degrees, documented in docs/ingestion.md

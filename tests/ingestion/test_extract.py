@@ -6,8 +6,14 @@ from pydantic import ValidationError
 from pypdf import PdfWriter
 
 from actadoc.generation import DocumentType, generate_documents, render_pdf, scan_pdf
-from actadoc.ingestion import DocumentText, OcrEngine, PageText, TextSource, extract_text
-from actadoc.ingestion._preprocessor import Preprocessor
+from actadoc.ingestion import (
+    DocumentText,
+    OcrEngine,
+    PageText,
+    Preprocessor,
+    TextSource,
+    extract_text,
+)
 
 
 class RecordingEngine(OcrEngine):

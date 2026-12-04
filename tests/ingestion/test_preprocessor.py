@@ -4,14 +4,17 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from actadoc.ingestion._preprocess import adaptive_binarize, deskew, median_denoise, otsu_binarize
-from actadoc.ingestion._preprocessor import (
+from actadoc.ingestion import (
     STEPS,
     AdaptiveBinarize,
     Deskew,
     MedianDenoise,
     OtsuBinarize,
     Preprocessor,
+    adaptive_binarize,
+    deskew,
+    median_denoise,
+    otsu_binarize,
 )
 
 
