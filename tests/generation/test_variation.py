@@ -87,3 +87,22 @@ def test_invalid_arguments_are_rejected():
     for probability in (-0.1, 1.5):
         with pytest.raises(ValueError, match="probability"):
             variation.maybe(probability)
+
+
+def test_document_styles_can_be_restricted():
+    allowed = (HeadingStyle.ARABIC, HeadingStyle.PLAIN)
+    styles = {TextVariation.for_document(seed, allowed).style for seed in range(200)}
+    assert styles == set(allowed)
+
+
+def test_restricting_to_all_styles_draws_as_the_default():
+    for seed in range(20):
+        default = TextVariation.for_document(seed)
+        explicit = TextVariation.for_document(seed, tuple(HeadingStyle))
+        assert default.style == explicit.style
+        assert default.rng.random() == explicit.rng.random()
+
+
+def test_empty_styles_are_rejected():
+    with pytest.raises(ValueError, match="styles"):
+        TextVariation.for_document(0, ())
