@@ -13,11 +13,11 @@ from actadoc.generation import (
     DocumentType,
     EntityType,
     SaleAgreementGenerator,
+    TextVariation,
     document_seed,
     generate_documents,
     get_generator,
 )
-from actadoc.generation._variation import TextVariation
 
 EXPECTED_ROLES = [
     "seller",

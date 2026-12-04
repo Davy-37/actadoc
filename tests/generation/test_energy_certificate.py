@@ -13,13 +13,13 @@ from actadoc.generation import (
     DocumentType,
     EnergyCertificateGenerator,
     EntityType,
+    TextVariation,
     document_seed,
     energy_class,
     generate_documents,
     get_generator,
 )
 from actadoc.generation._energy_certificate import _add_years, _round_to_ten
-from actadoc.generation._variation import TextVariation
 
 EXPECTED_ROLES = [
     "owner",

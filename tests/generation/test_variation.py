@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from actadoc.generation._variation import HeadingStyle, TextVariation
+from actadoc.generation import HeadingStyle, TextVariation
 
 
 @pytest.mark.parametrize(
