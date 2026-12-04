@@ -32,6 +32,7 @@ from actadoc.generation._scan import (
 )
 from actadoc.generation._scanner import count_pages, rasterize_pdf, scan_pdf
 from actadoc.generation._schema import (
+    CORPUS_VERSION,
     SCHEMA_VERSION,
     DocumentType,
     Entity,
@@ -50,6 +51,7 @@ from actadoc.generation._stats import (
 from actadoc.generation._variation import HeadingStyle, TextVariation
 
 __all__ = [
+    "CORPUS_VERSION",
     "ENERGY_CLASSES",
     "OPERATION_NAMES",
     "PROFILES",

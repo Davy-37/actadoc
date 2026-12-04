@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from actadoc.generation._schema import DocumentType, Entity, EntityType, GroundTruth
+from actadoc.generation._schema import (
+    CORPUS_VERSION,
+    DocumentType,
+    Entity,
+    EntityType,
+    GroundTruth,
+)
 
 
 class GeneratedDocument(BaseModel):
@@ -140,6 +146,10 @@ class DocumentBuilder:
             Text and validated ground truth.
         """
         ground_truth = GroundTruth(
-            doc_id=doc_id, doc_type=doc_type, seed=seed, entities=list(self._entities)
+            doc_id=doc_id,
+            doc_type=doc_type,
+            seed=seed,
+            entities=list(self._entities),
+            corpus_version=CORPUS_VERSION,
         )
         return GeneratedDocument(text="".join(self._parts), ground_truth=ground_truth)
