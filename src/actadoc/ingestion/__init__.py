@@ -10,9 +10,12 @@ the error rate of a corpus.
 
 Extract the text of a PDF with :func:`extract_text`: native pages are read
 from their text layer, other pages are rendered and passed to an
-:class:`OcrEngine` created by name with :func:`get_engine`.
+:class:`OcrEngine` created by name with :func:`get_engine`
+(``"tesseract"``: :class:`TesseractEngine`).
 """
 
+# Importing the engine modules registers them.
+from actadoc.ingestion import _tesseract  # noqa: F401
 from actadoc.ingestion._errors import (
     DEFAULT_NORMALIZER,
     ErrorCounts,
@@ -38,6 +41,7 @@ from actadoc.ingestion._routing import (
     count_visible_chars,
     route_page,
 )
+from actadoc.ingestion._tesseract import TesseractEngine
 
 __all__ = [
     "DEFAULT_NORMALIZER",
@@ -50,6 +54,7 @@ __all__ = [
     "PdfReadError",
     "RoutedPage",
     "TextNormalizer",
+    "TesseractEngine",
     "TextSource",
     "available_engines",
     "cer",
