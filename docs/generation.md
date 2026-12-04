@@ -103,7 +103,7 @@ The energy class of the optional diagnostics section is computed with `energy_cl
 
 ## Sale agreements
 
-Model: *compromis de vente* for a flat in a co-ownership building. Entities, in reading order:
+Model: *compromis de vente* for a flat in a co-ownership building. Each entity appears once; the seller comes before the buyer and the signature date ends the document, the loan contingency and deed sections come in either order.
 
 | Role | Type | Generation rule |
 |---|---|---|
@@ -116,7 +116,20 @@ Model: *compromis de vente* for a flat in a co-ownership building. Entities, in 
 | `deed_deadline` | date | 60 to 120 days after signature |
 | `signature_date` | date | between 1 January 2024 and mid-2026 |
 
-Example (`seed=42`, first document): `section LG n° 4794` at offsets 343–361, normalized `LG4794`; price `508 000,00 €` at 530–542; deposit `30 480,00 €` (6 %).
+Example (`seed=42`, first document): `section LG n° 4794` at offsets 267–285, normalized `LG4794`; price `508 000,00 €` at 357–369; deposit `30 480,00 €` (6 %).
+
+Wording and layout that vary between sale agreements:
+
+| Part | Variants |
+|---|---|
+| Title | `COMPROMIS DE VENTE`, `PROMESSE SYNALLAGMATIQUE DE VENTE`, `AVANT-CONTRAT DE VENTE`, `COMPROMIS DE VENTE D'UN APPARTEMENT` |
+| Subtitle | 3 |
+| Parties, property, price, deposit, deed, closing | 2 or 3 phrasings each |
+| Section order | loan contingency before or after the deed section |
+| Deposit | own heading, or a paragraph of the price section (30 %) |
+| Optional parts, not annotated | lot number and common parts (50 %), habitable area larger than the Carrez area (40 %), energy class (50 %), notary's name (50 %), withdrawal period (50 %), signature block (60 %) |
+
+The habitable area is a second surface in the text that is not the labelled one: an extraction model has to pick the Carrez area. The notary's name is a person's name that is not a party.
 
 **Labelling choice.** The loan contingency is a *condition suspensive*: if the loan is refused, the sale never takes effect. A *clause résolutoire* ends a contract that already exists. Both are labelled `termination_clause` because they answer the same business question (which clause makes the contract fall?) and a 7th entity type would change the schema and the extraction block. The distinction is listed in [LIMITATIONS.md](../LIMITATIONS.md).
 
@@ -149,7 +162,7 @@ Every generator receives a `TextVariation` with the builder, Faker and the value
 
 Its choices come from a second random stream, `random.Random(f"text-variation-{seed}")`, separate from the value stream `random.Random(seed)`. Adding a phrasing therefore does not change any value of the corpus: the 200 leases of seed 42 have the same entity values before and after the variation was added; only the offsets moved. Reasons and alternatives: [ADR 0007](adr/0007-text-variation.md).
 
-Variation is in place for leases (#44); sale agreements (#45) and certificates (#46) still use one template.
+Variation is in place for leases (#44) and sale agreements (#45); certificates (#46) still use one template.
 
 ## PDF rendering
 
@@ -219,7 +232,7 @@ The degradation rates are drawn exactly as `scan_pdf` draws them (one generator 
 | `_formats.py` | French formatting of amounts, dates, surfaces and cadastral references, shared by all document types |
 | `_variation.py` | `TextVariation` and `HeadingStyle`: wording and layout choices on a separate random stream |
 | `_lease.py` | `LeaseGenerator`, the lease template and its variants |
-| `_sale_agreement.py` | `SaleAgreementGenerator`, the sale agreement template |
+| `_sale_agreement.py` | `SaleAgreementGenerator`, the sale agreement template and its variants |
 | `_energy_classes.py` | `energy_class`: DPE class from the 2021 double threshold, pure function reusable by the anomaly block |
 | `_energy_certificate.py` | `EnergyCertificateGenerator`, the DPE template |
 | `_render.py` | `to_html` (pure) and `render_pdf` (writes the PDF) |
