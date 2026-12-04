@@ -9,5 +9,6 @@ An ADR records one significant design decision: its context, the options conside
 | [0003](0003-page-routing.md) | Routing PDF pages between the text layer and OCR | Accepted |
 | [0004](0004-text-error-rates.md) | Definition of the character and word error rates | Accepted |
 | [0005](0005-ocr-engines.md) | OCR engines behind an interface, Tesseract first | Accepted |
+| [0006](0006-ocr-preprocessing.md) | Preprocessing of scanned pages and choice of the OCR settings | Proposed |
 
 Template: copy an existing ADR and keep the sections *Context*, *Decision*, *Alternatives considered*, *Consequences*.
