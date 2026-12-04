@@ -3,12 +3,14 @@
 Usage::
 
     python scripts/evaluate_ocr.py --n 50 --seed 42 --jobs 8
+    python scripts/evaluate_ocr.py --n 30 --seed 7 --preprocess none deskew deskew+adaptive
 
 Each document is generated, rendered to PDF, scanned at every level with its
 own seed (as ``scripts/generate_corpus.py --scan`` does), then read with
-:func:`actadoc.ingestion.extract_text`. Errors are added over all pages of a
-type and level, then divided once (ADR 0004). Files are written to a
-temporary folder; nothing is written to ``data/``.
+:func:`actadoc.ingestion.extract_text`, once per preprocessing variant.
+Errors are added over all pages of a type, level and variant, then divided
+once (ADR 0004). Files are written to a temporary folder; nothing is written
+to ``data/``.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ from actadoc.generation import (
 from actadoc.ingestion import (
     ErrorCounts,
     OcrEngine,
+    Preprocessor,
     char_errors,
     extract_text,
     get_engine,
@@ -45,10 +48,11 @@ from actadoc.ingestion import (
 
 
 class PageResult(NamedTuple):
-    """Errors of one document at one scan level."""
+    """Errors of one document at one scan level, with one preprocessing variant."""
 
     doc_type: DocumentType
     level: ScanLevel
+    variant: str
     chars: ErrorCounts
     words: ErrorCounts
     pages: int
@@ -70,9 +74,10 @@ def evaluate_document(
     folder: Path,
     scan_dpi: int,
     ocr_dpi: int,
+    preprocessors: list[Preprocessor],
     engine: OcrEngine | None = None,
 ) -> list[PageResult]:
-    """Scan one document at each level, read it back and count the errors.
+    """Scan one document at each level, read it back with each variant, count the errors.
 
     Parameters
     ----------
@@ -86,13 +91,15 @@ def evaluate_document(
         Resolution of the simulated scan.
     ocr_dpi : int
         Resolution of the page images given to the OCR engine.
+    preprocessors : list of Preprocessor
+        Variants to compare; each scanned page is read once per variant.
     engine : OcrEngine or None, default=None
         Engine to use; ``None`` uses the engine of the worker process.
 
     Returns
     -------
     list of PageResult
-        One result per level.
+        One result per level and variant.
     """
     engine = engine or _engine
     if engine is None:
@@ -103,23 +110,31 @@ def evaluate_document(
     for level in levels:
         scanned = folder / f"{truth.doc_id}.{level.value}.scan.pdf"
         record = scan_pdf(pdf, scanned, truth.doc_id, level, truth.seed, scan_dpi)
-        start = time.perf_counter()
-        text = extract_text(scanned, engine, dpi=ocr_dpi).text
-        seconds = time.perf_counter() - start
-        results.append(
-            PageResult(
-                truth.doc_type,
-                level,
-                char_errors(doc.text, text),
-                word_errors(doc.text, text),
-                len(record.pages),
-                seconds,
+        for preprocessor in preprocessors:
+            start = time.perf_counter()
+            text = extract_text(scanned, engine, dpi=ocr_dpi, preprocessor=preprocessor).text
+            seconds = time.perf_counter() - start
+            results.append(
+                PageResult(
+                    truth.doc_type,
+                    level,
+                    preprocessor.label,
+                    char_errors(doc.text, text),
+                    word_errors(doc.text, text),
+                    len(record.pages),
+                    seconds,
+                )
             )
-        )
     return results
 
 
 _ZERO = ErrorCounts(substitutions=0, deletions=0, insertions=0, reference_length=0)
+
+
+def _table(header: list[str], rows: list[list[str]]) -> str:
+    """Format a Markdown table."""
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    return "\n".join(lines + ["| " + " | ".join(row) + " |" for row in rows])
 
 
 def report(results: Iterable[PageResult], protocol: str) -> str:
@@ -128,47 +143,82 @@ def report(results: Iterable[PageResult], protocol: str) -> str:
     Parameters
     ----------
     results : iterable of PageResult
-        Results of every document and level.
+        Results of every document, level and variant.
     protocol : str
         Sentence describing how the numbers were obtained.
 
     Returns
     -------
     str
-        Protocol, then one table for CER and one for WER (rows: levels,
-        columns: document types and all types), then pages and time per page.
+        Protocol, then tables. With one preprocessing variant: CER and WER
+        per level and document type. With several: CER and WER per level and
+        variant (all types), and the relative change of the CER compared with
+        the first variant. Then the OCR time per page.
     """
     results = list(results)
     types = [t for t in DocumentType if any(r.doc_type is t for r in results)]
     levels = [lv for lv in ScanLevel if any(r.level is lv for r in results)]
-    chars: dict[tuple[Any, ScanLevel], ErrorCounts] = defaultdict(lambda: _ZERO)
-    words: dict[tuple[Any, ScanLevel], ErrorCounts] = defaultdict(lambda: _ZERO)
-    pages: dict[ScanLevel, int] = defaultdict(int)
-    seconds: dict[ScanLevel, float] = defaultdict(float)
+    variants = list(dict.fromkeys(r.variant for r in results))
+    chars: dict[tuple[Any, ...], ErrorCounts] = defaultdict(lambda: _ZERO)
+    words: dict[tuple[Any, ...], ErrorCounts] = defaultdict(lambda: _ZERO)
+    pages: dict[Any, int] = defaultdict(int)
+    seconds: dict[Any, float] = defaultdict(float)
     for r in results:
-        for key in ((r.doc_type, r.level), ("all", r.level)):
-            chars[key] += r.chars
-            words[key] += r.words
-        pages[r.level] += r.pages
-        seconds[r.level] += r.seconds
+        for column in (r.doc_type, "all"):
+            chars[(column, r.level, r.variant)] += r.chars
+            words[(column, r.level, r.variant)] += r.words
+        key = r.level if len(variants) == 1 else r.variant
+        pages[key] += r.pages
+        seconds[key] += r.seconds
 
-    header = ["Level", *(f"`{t.value}`" for t in types), "All types"]
+    if len(variants) == 1:
+        [variant] = variants
+        columns: list[Any] = [*types, "all"]
+        header = ["Level", *(f"`{t.value}`" for t in types), "All types"]
 
-    def table(counts: dict[tuple[Any, ScanLevel], ErrorCounts]) -> str:
-        rows = [
-            [f"`{lv.value}`", *(f"{counts[(k, lv)].rate:.2%}" for k in [*types, "all"])]
-            for lv in levels
-        ]
-        lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-        return "\n".join(lines + ["| " + " | ".join(row) + " |" for row in rows])
+        def cell(counts: dict[tuple[Any, ...], ErrorCounts], column: Any, lv: ScanLevel) -> str:
+            return f"{counts[(column, lv, variant)].rate:.2%}"
 
-    timing = ", ".join(
-        f"`{lv.value}` {pages[lv]} pages, {seconds[lv] / pages[lv]:.1f} s/page" for lv in levels
-    )
-    return (
-        f"{protocol}\n\nCER (character error rate):\n\n{table(chars)}\n\n"
-        f"WER (word error rate):\n\n{table(words)}\n\nOCR time: {timing}.\n"
-    )
+        timed = [(f"`{lv.value}`", lv) for lv in levels]
+    else:
+        columns = variants
+        header = ["Level", *(f"`{v}`" for v in variants)]
+
+        def cell(counts: dict[tuple[Any, ...], ErrorCounts], column: Any, lv: ScanLevel) -> str:
+            return f"{counts[('all', lv, column)].rate:.2%}"
+
+        timed = [(f"`{v}`", v) for v in variants]
+
+    def table(counts: dict[tuple[Any, ...], ErrorCounts]) -> str:
+        rows = [[f"`{lv.value}`", *(cell(counts, c, lv) for c in columns)] for lv in levels]
+        return _table(header, rows)
+
+    parts = [
+        protocol,
+        f"CER (character error rate):\n\n{table(chars)}",
+        f"WER (word error rate):\n\n{table(words)}",
+    ]
+    if len(variants) > 1:
+        reference = variants[0]
+        rows = []
+        for lv in levels:
+            base = chars[("all", lv, reference)].rate
+            rows.append(
+                [
+                    f"`{lv.value}`",
+                    *(
+                        f"{(chars[('all', lv, v)].rate - base) / base:+.0%}" if base else "n/a"
+                        for v in variants[1:]
+                    ),
+                ]
+            )
+        parts.append(
+            f"Relative change of the CER compared with `{reference}` (negative: fewer errors):"
+            f"\n\n{_table(['Level', *(f'`{v}`' for v in variants[1:])], rows)}"
+        )
+    timing = ", ".join(f"{name} {seconds[k] / pages[k]:.1f} s/page" for name, k in timed)
+    parts.append(f"OCR time: {timing}.")
+    return "\n\n".join(parts) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -195,6 +245,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--engine", default="tesseract")
     parser.add_argument("--lang", default="fra", help="Tesseract language")
     parser.add_argument("--psm", type=int, default=3, help="Tesseract page segmentation mode")
+    parser.add_argument(
+        "--preprocess",
+        nargs="+",
+        default=["none"],
+        help="preprocessing variants to compare, e.g. none deskew deskew+adaptive",
+    )
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="processes")
     args = parser.parse_args(argv)
 
@@ -202,11 +258,12 @@ def main(argv: list[str] | None = None) -> int:
     options = {"lang": args.lang, "psm": args.psm} if args.engine == "tesseract" else {}
     engine = get_engine(args.engine, **options)  # fails early if the engine is missing
     levels = [ScanLevel(lv) for lv in args.levels]
+    preprocessors = [Preprocessor.from_label(label) for label in args.preprocess]
     corpus = [doc for t in DocumentType for doc in generate_documents(t, n=args.n, seed=args.seed)]
 
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        args_of = (levels, folder, args.scan_dpi, args.ocr_dpi)
+        args_of = (levels, folder, args.scan_dpi, args.ocr_dpi, preprocessors)
         if args.jobs == 1:
             nested = [evaluate_document(doc, *args_of, engine=engine) for doc in corpus]
         else:

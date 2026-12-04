@@ -5,8 +5,8 @@ Valeurs mesurées, avec leur date et leur protocole. Une case vide correspond à
 | Bloc | Métrique | Valeur | Date | Protocole |
 |---|---|---|---|---|
 | OCR | CER sans prétraitement (Tesseract, tous types) | 0,27 % `clean` · 0,26 % `light` · 3,17 % `medium` · 14,25 % `heavy` | 2026-12-04 | [OCR](#ocr-sans-prétraitement), 2 400 pages |
-| OCR | CER avec prétraitement | | | |
-| OCR | Gain relatif du prétraitement | | | |
+| OCR | CER avec prétraitement `deskew+median+otsu` (tous types) | 0,24 % `clean` · 0,26 % `light` · 3,31 % `medium` · 13,41 % `heavy` | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus de test |
+| OCR | Gain relatif du prétraitement | CER −4,1 % sur toutes les pages (−6 % `heavy`, +5 % `medium`) ; temps −39 % | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus de test |
 | Classification | Exactitude, référence TF-IDF | | | |
 | Classification | Exactitude, CamemBERT affiné | | | |
 | Classification | F1 macro du modèle retenu | | | |
@@ -102,6 +102,106 @@ Lecture :
 - **L'erreur augmente fortement en `heavy`** : CER 14,25 %, soit environ une erreur tous les 7 caractères. Ces pages ont toutes un tampon, un pli et du flou (voir le tableau des opérations plus haut).
 - **Les DPE ont le CER le plus élevé, même en `clean`** (0,62 %) : sur 5 DPE `clean` examinés, les erreurs viennent surtout de l'exposant `²` lu `?` (`m²`, `kWh/m²/an`, `CO2/m²/an`, 3 fois par document) et de `€` lu `£`. Les DPE étant les documents les plus courts (environ 94 mots), chaque erreur pèse davantage. Les surfaces (`m²`) font partie des entités à extraire : l'extraction devra tolérer cette erreur ou la corriger.
 - **Temps** : de 1,9 à 3,9 s par page sur un cœur (Tesseract limité à un thread par processus, 10 processus).
+
+## OCR avec prétraitement
+
+Choix du prétraitement et des réglages de Tesseract selon le protocole de l'[ADR 0006](docs/adr/0006-ocr-preprocessing.md), fixé avant toute mesure : 18 configurations comparées sur un corpus de **validation** distinct (graine 7, 30 documents par type), une seule retenue, puis mesurée une fois sur le corpus de **test** (graine 42, celui de la mesure de référence).
+
+### Résultat sur le corpus de test
+
+Measured on 2026-12-04: 200 documents per type, corpus seed 42, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=3)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 200 --seed 42 --psm 3 --jobs 10 --preprocess none deskew+median+otsu`.
+
+CER (character error rate):
+
+| Level | `none` | `deskew+median+otsu` |
+|---|---|---|
+| `clean` | 0.27% | 0.24% |
+| `light` | 0.26% | 0.26% |
+| `medium` | 3.17% | 3.31% |
+| `heavy` | 14.25% | 13.41% |
+
+WER (word error rate):
+
+| Level | `none` | `deskew+median+otsu` |
+|---|---|---|
+| `clean` | 1.58% | 1.26% |
+| `light` | 1.41% | 1.40% |
+| `medium` | 4.87% | 4.83% |
+| `heavy` | 18.14% | 16.48% |
+
+Relative change of the CER compared with `none` (negative: fewer errors):
+
+| Level | `deskew+median+otsu` |
+|---|---|
+| `clean` | -11% |
+| `light` | +1% |
+| `medium` | +5% |
+| `heavy` | -6% |
+
+OCR time: `none` 4.6 s/page, `deskew+median+otsu` 2.8 s/page.
+
+Lecture :
+
+- **La colonne `none` reproduit exactement la mesure de référence** (section précédente) : Tesseract est déterministe et le corpus se régénère à l'identique.
+- **Gain faible sur le CER** : de 4,49 % à 4,30 % sur toutes les pages (moyenne des 4 niveaux, qui portent sur les mêmes documents), soit −4,1 %. Le prétraitement aide sur `heavy` (−6 %) et `clean` (−11 %), mais dégrade `medium` (+5 %).
+- **Gain plus net sur le temps** : 2,8 s par page au lieu de 4,6 (−39 %), car Tesseract n'a plus à binariser la page.
+- **Écart avec la validation** : sur la validation, la même configuration gagnait 13,7 % (de 5,21 % à 4,49 %). La meilleure de 18 configurations choisie sur 90 documents profite en partie du hasard de cet échantillon ; le chiffre à retenir est celui du test.
+
+### Détail de la validation (comparaison étape par étape)
+
+Avec `psm 3` (mode par défaut de Tesseract) :
+
+Measured on 2026-12-04: 30 documents per type, corpus seed 7, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=3)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 30 --seed 7 --psm 3 --jobs 10 --preprocess none deskew median otsu adaptive deskew+otsu deskew+adaptive deskew+median+otsu deskew+median+adaptive`.
+
+CER (character error rate):
+
+| Level | `none` | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|---|
+| `clean` | 0.26% | 0.26% | 0.31% | 0.24% | 0.36% | 0.24% | 0.36% | 0.27% | 0.26% |
+| `light` | 0.24% | 0.24% | 0.22% | 0.26% | 0.30% | 0.27% | 0.29% | 0.26% | 0.26% |
+| `medium` | 3.99% | 3.95% | 4.15% | 4.05% | 7.85% | 4.02% | 8.68% | 4.27% | 6.95% |
+| `heavy` | 16.34% | 15.98% | 13.89% | 16.52% | 46.90% | 16.14% | 38.03% | 13.17% | 29.96% |
+
+WER (word error rate):
+
+| Level | `none` | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|---|
+| `clean` | 1.54% | 1.54% | 1.46% | 1.46% | 1.99% | 1.46% | 1.99% | 1.29% | 1.50% |
+| `light` | 1.35% | 1.37% | 1.20% | 1.47% | 1.66% | 1.53% | 1.68% | 1.36% | 1.53% |
+| `medium` | 5.97% | 5.74% | 6.06% | 6.04% | 18.27% | 5.88% | 16.99% | 6.01% | 11.86% |
+| `heavy` | 20.52% | 19.03% | 18.07% | 21.12% | 76.17% | 19.59% | 71.58% | 16.74% | 62.14% |
+
+Relative change of the CER compared with `none` (negative: fewer errors):
+
+| Level | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|
+| `clean` | +0% | +20% | -5% | +40% | -5% | +40% | +4% | +0% |
+| `light` | -3% | -9% | +6% | +23% | +10% | +17% | +7% | +6% |
+| `medium` | -1% | +4% | +2% | +97% | +1% | +118% | +7% | +74% |
+| `heavy` | -2% | -15% | +1% | +187% | -1% | +133% | -19% | +83% |
+
+OCR time: `none` 5.1 s/page, `deskew` 5.4 s/page, `median` 5.1 s/page, `otsu` 2.7 s/page, `adaptive` 4.1 s/page, `deskew+otsu` 2.9 s/page, `deskew+adaptive` 3.1 s/page, `deskew+median+otsu` 2.8 s/page, `deskew+median+adaptive` 3.1 s/page.
+
+Avec `psm 6` (page lue comme un seul bloc), CER seulement :
+
+Measured on 2026-12-04: 30 documents per type, corpus seed 7, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=6)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 30 --seed 7 --psm 6 --jobs 10 --preprocess none deskew median otsu adaptive deskew+otsu deskew+adaptive deskew+median+otsu deskew+median+adaptive`.
+
+CER (character error rate):
+
+| Level | `none` | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|---|
+| `clean` | 0.21% | 0.21% | 0.24% | 0.20% | 0.27% | 0.20% | 0.27% | 0.24% | 0.23% |
+| `light` | 0.24% | 0.22% | 0.22% | 0.25% | 0.29% | 0.24% | 0.30% | 0.23% | 0.24% |
+| `medium` | 1.62% | 1.50% | 1.54% | 1.87% | 12.53% | 1.72% | 9.92% | 1.76% | 4.19% |
+| `heavy` | 98.63% | 97.62% | 58.46% | 92.72% | 169.54% | 91.84% | 51.12% | 56.56% | 27.13% |
+
+OCR time: `none` 6.6 s/page, `deskew` 6.7 s/page, `median` 5.9 s/page, `otsu` 3.8 s/page, `adaptive` 6.2 s/page, `deskew+otsu` 3.9 s/page, `deskew+adaptive` 4.0 s/page, `deskew+median+otsu` 3.4 s/page, `deskew+median+adaptive` 3.4 s/page.
+
+Lecture :
+
+- **`psm 6` échoue sur `heavy`** (CER 98,6 % sans prétraitement) alors qu'il est le meilleur mode sur `medium` (1,6 % contre 4,0 %).
+- **Le seuil adaptatif, avec ses réglages par défaut, dégrade l'OCR** à tous les niveaux (+187 % sur `heavy` avec `psm 3`).
+- **Le filtre médian est l'étape la plus utile sur `heavy`** (−15 % seul) ; le redressement seul change peu (−2 %), les rotations restant sous 3°.
 
 ## Arbitrage fournisseurs LLM
 

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from actadoc.ingestion._ocr import OcrEngine
 from actadoc.ingestion._pdf import render_pages, route_pdf
+from actadoc.ingestion._preprocessor import Preprocessor
 from actadoc.ingestion._routing import MIN_NATIVE_CHARS, TextSource
 
 
@@ -43,6 +44,9 @@ class DocumentText(BaseModel):
         through OCR.
     dpi : int or None, default=None
         Resolution of the page images given to OCR, if any.
+    preprocessing : str or None, default=None
+        Label of the preprocessing applied before OCR (``"none"`` if none),
+        if at least one page went through OCR.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -50,6 +54,7 @@ class DocumentText(BaseModel):
     pages: tuple[PageText, ...]
     ocr_engine: str | None = None
     dpi: int | None = None
+    preprocessing: str | None = None
 
     @property
     def text(self) -> str:
@@ -62,6 +67,7 @@ def extract_text(
     engine: OcrEngine | None = None,
     dpi: int = 300,
     min_chars: int = MIN_NATIVE_CHARS,
+    preprocessor: Preprocessor | None = None,
 ) -> DocumentText:
     """Extract the text of a PDF, with OCR only on pages without a usable text layer.
 
@@ -76,6 +82,9 @@ def extract_text(
         Resolution of the page images given to the engine.
     min_chars : int, default=MIN_NATIVE_CHARS
         Routing threshold, see :func:`route_page`.
+    preprocessor : Preprocessor or None, default=None
+        Steps applied to each page image before OCR; ``None`` applies none.
+        Native pages are never preprocessed.
 
     Returns
     -------
@@ -103,7 +112,8 @@ def extract_text(
         return DocumentText(pages=pages)
     if engine is None:
         raise ValueError(f"pages {to_ocr} need OCR but no engine was given")
-    images = render_pages(path, dpi, to_ocr)
+    preprocessor = preprocessor or Preprocessor()
+    images = {n: preprocessor(image) for n, image in render_pages(path, dpi, to_ocr).items()}
     pages = tuple(
         PageText(
             number=p.number,
@@ -112,4 +122,9 @@ def extract_text(
         )
         for p in routed
     )
-    return DocumentText(pages=pages, ocr_engine=f"{engine.name} {engine.version}", dpi=dpi)
+    return DocumentText(
+        pages=pages,
+        ocr_engine=f"{engine.name} {engine.version}",
+        dpi=dpi,
+        preprocessing=preprocessor.label,
+    )

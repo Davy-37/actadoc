@@ -11,7 +11,9 @@ the error rate of a corpus.
 Extract the text of a PDF with :func:`extract_text`: native pages are read
 from their text layer, other pages are rendered and passed to an
 :class:`OcrEngine` created by name with :func:`get_engine`
-(``"tesseract"``: :class:`TesseractEngine`).
+(``"tesseract"``: :class:`TesseractEngine`). Pass a :class:`Preprocessor`
+(e.g. ``Preprocessor.from_label("deskew+adaptive")``) to clean scanned pages
+before OCR.
 """
 
 # Importing the engine modules registers them.
@@ -34,6 +36,22 @@ from actadoc.ingestion._ocr import (
     register_engine,
 )
 from actadoc.ingestion._pdf import PdfReadError, read_text_layers, render_pages, route_pdf
+from actadoc.ingestion._preprocess import (
+    adaptive_binarize,
+    deskew,
+    estimate_skew,
+    median_denoise,
+    otsu_binarize,
+)
+from actadoc.ingestion._preprocessor import (
+    STEPS,
+    AdaptiveBinarize,
+    Deskew,
+    MedianDenoise,
+    OtsuBinarize,
+    Preprocessor,
+    Step,
+)
 from actadoc.ingestion._routing import (
     MIN_NATIVE_CHARS,
     RoutedPage,
@@ -46,22 +64,34 @@ from actadoc.ingestion._tesseract import TesseractEngine
 __all__ = [
     "DEFAULT_NORMALIZER",
     "MIN_NATIVE_CHARS",
+    "STEPS",
+    "AdaptiveBinarize",
+    "Deskew",
     "DocumentText",
     "ErrorCounts",
+    "MedianDenoise",
     "OcrEngine",
     "OcrUnavailableError",
+    "OtsuBinarize",
     "PageText",
     "PdfReadError",
+    "Preprocessor",
     "RoutedPage",
-    "TextNormalizer",
+    "Step",
     "TesseractEngine",
+    "TextNormalizer",
     "TextSource",
+    "adaptive_binarize",
     "available_engines",
     "cer",
     "char_errors",
     "count_visible_chars",
+    "deskew",
+    "estimate_skew",
     "extract_text",
     "get_engine",
+    "median_denoise",
+    "otsu_binarize",
     "read_text_layers",
     "register_engine",
     "render_pages",
