@@ -11,9 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - README: outdated week-by-week schedule replaced by the list of blocks and target metrics; progress now tracked in issues and milestones (#14).
 - Tests: one sub-folder per block in `tests/`, mirroring the package (`tests/generation/`); pytest runs in `importlib` import mode (#16).
 - Contributing guide: several small commits per pull request; branch protection documented as configured (0 required approvals while there is a single maintainer) (#20).
+- Dependencies: the `ingestion` extra holds `pypdfium2` and `pytesseract` only; PyMuPDF (AGPL), pdfplumber and docTR removed until used; CI installs the `ingestion` extra (#34).
 
 ### Added
 
+- PDF page routing: `route_pdf` reads the text layer of each page with pypdfium2 and routes the page to `native` (at least 25 visible characters) or `ocr`; `PdfReadError` for unreadable, empty or password-protected PDFs; ADR 0003 (#34).
 - Documentation: `docs/problem-and-metrics.md` explains the problem, the approach and the choice of metrics per block; short summary at the top of the README (#32).
 - Corpus statistics: `entity_counts`, `word_counts`, `energy_class_counts`, `operation_rates`, `count_pages`, and `scripts/corpus_stats.py`; measured composition of the 600-document corpus in `METRICS.md` (#28).
 - Scan simulation: degradations (rotation, noise, blur, JPEG, lighting, stamp, fold) at levels `clean`, `light`, `medium`, `heavy`; image-only scanned PDFs with a replayable `ScanRecord`; `--scan` and `--dpi` options in `scripts/generate_corpus.py` (#26).
