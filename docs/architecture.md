@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **in progress**. `actadoc.generation` is implemented for the 3 document types (leases, sale agreements, energy certificates), as text, PDF and simulated scans (see [generation.md](generation.md)); the other blocks are planned.
+Status: **in progress**. `actadoc.generation` is implemented for the 3 document types (leases, sale agreements, energy certificates), as text, PDF and simulated scans (see [generation.md](generation.md)); `actadoc.ingestion` routes PDF pages between their text layer and OCR (see [ingestion.md](ingestion.md)); OCR and the other blocks are planned.
 
 ## Purpose
 
@@ -25,7 +25,7 @@ PDF → routing (native / scanned)
 | Subpackage | Role | Main tools |
 |---|---|---|
 | `actadoc.generation` | Synthetic corpus with native labels, scan degradation | Faker (`fr_FR`), WeasyPrint, OpenCV |
-| `actadoc.ingestion` | Native/scanned routing, preprocessing, OCR | pdfplumber, PyMuPDF, docTR, Tesseract |
+| `actadoc.ingestion` | Native/scanned routing, preprocessing, OCR | pypdfium2, OpenCV, Tesseract |
 | `actadoc.classification` | Lease / sale agreement / energy certificate, calibrated | scikit-learn, CamemBERT |
 | `actadoc.extraction` | Parties, amounts, dates, cadastral references, surfaces, termination clauses | Transformers, spaCy |
 | `actadoc.retrieval` | Chunking, embeddings, vector search, reranking | sentence-transformers, PostgreSQL 16 + pgvector (HNSW), bge-reranker |
