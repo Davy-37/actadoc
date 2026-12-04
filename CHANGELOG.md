@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- PDF text layers: a hyphen at a line end, returned by PDFium as U+FFFE with the line break removed, is read as `-` (#50).
 - PDF rendering: words containing a slash (`kWh/m²/an`) are no longer split across lines, which cut them in the PDF text layer (#46).
 
 ### Changed
