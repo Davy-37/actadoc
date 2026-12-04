@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Text quality metrics: `cer`, `wer`, `char_errors`, `word_errors` returning additive `ErrorCounts` (corpus rate = total errors / total reference length), `TextNormalizer` (NFC and whitespace by default; case, accents, punctuation optional); rapidfuzz added to the `ingestion` extra; ADR 0004 (#35).
 - PDF page routing: `route_pdf` reads the text layer of each page with pypdfium2 and routes the page to `native` (at least 25 visible characters) or `ocr`; `PdfReadError` for unreadable, empty or password-protected PDFs; ADR 0003 (#34).
 - Documentation: `docs/problem-and-metrics.md` explains the problem, the approach and the choice of metrics per block; short summary at the top of the README (#32).
 - Corpus statistics: `entity_counts`, `word_counts`, `energy_class_counts`, `operation_rates`, `count_pages`, and `scripts/corpus_stats.py`; measured composition of the 600-document corpus in `METRICS.md` (#28).
