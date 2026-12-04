@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from actadoc.ingestion._routing import (
+from actadoc.ingestion import (
     MIN_NATIVE_CHARS,
     RoutedPage,
     TextSource,

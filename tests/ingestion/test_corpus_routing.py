@@ -3,8 +3,7 @@
 import pytest
 
 from actadoc.generation import DocumentType, ScanLevel, generate_documents, render_pdf, scan_pdf
-from actadoc.ingestion._pdf import route_pdf
-from actadoc.ingestion._routing import TextSource
+from actadoc.ingestion import TextSource, route_pdf
 
 
 @pytest.fixture(scope="module", params=list(DocumentType), ids=str)
