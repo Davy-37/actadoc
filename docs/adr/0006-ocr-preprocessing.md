@@ -85,3 +85,7 @@ Observations:
 - **The adaptive threshold with its default settings makes OCR worse** on every level (`heavy` +187 % with `psm 3`). Its settings were not tuned on the validation data; this is reported as measured.
 - **The median filter is the step that helps most** on `heavy` scans (−15 % alone); deskew alone changes little (−2 %), since rotations stay within ±3°.
 - **Otsu binarization halves the OCR time** (about 2.8 s per page against 5.1 s), as Tesseract no longer binarizes the page itself.
+
+### Test
+
+Measured once on the test corpus (seed 42, 200 documents per type, 2,400 scanned pages): the CER over all pages goes from 4.49 % (`none`, identical to the baseline) to 4.30 % (−4.1 %): −11 % on `clean`, +1 % on `light`, +5 % on `medium`, −6 % on `heavy`. The OCR time goes from 4.6 to 2.8 s per page (−39 %). The gain is smaller than on the validation corpus (−13.7 %): part of the validation gain came from choosing the best of 18 configurations on 90 documents. Details in [METRICS.md](../../METRICS.md).
