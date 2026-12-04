@@ -1,6 +1,6 @@
 # PDF ingestion
 
-Status: **in progress**. Page routing, native text extraction (#34), text quality metrics (#35) and OCR with Tesseract (#36) are implemented. Image preprocessing (#37) is planned.
+Status: **implemented**: page routing and native text extraction (#34), text quality metrics (#35), OCR with Tesseract (#36) and image preprocessing (#37).
 
 ## Purpose
 
@@ -105,13 +105,38 @@ class MyEngine(OcrEngine):
 
 The module must be imported for the engine to be registered (Tesseract is imported by `actadoc.ingestion`). Engines that send pages to an external service must not be used on real documents.
 
+### Preprocessing
+
+Scanned pages can be cleaned before OCR. Native pages are never preprocessed.
+
+```python
+from actadoc.ingestion import Preprocessor, extract_text, get_engine
+
+preprocessor = Preprocessor.from_label("deskew+adaptive")
+document = extract_text("contract.scan.pdf", get_engine("tesseract"), preprocessor=preprocessor)
+document.preprocessing          # 'deskew+adaptive'
+```
+
+| Step (label) | Function | What it does | Default |
+|---|---|---|---|
+| `deskew` | `estimate_skew`, `deskew` | Estimates the rotation by projection profile and rotates the page back | search within ±5° |
+| `median` | `median_denoise` | Median filter: removes isolated noisy pixels | 3 × 3 |
+| `otsu` | `otsu_binarize` | Black and white with one threshold for the page | |
+| `adaptive` | `adaptive_binarize` | Black and white with a threshold per neighbourhood, for uneven lighting | block 51 px, offset 15 |
+
+Steps are frozen Pydantic models (`Deskew`, `MedianDenoise`, `OtsuBinarize`, `AdaptiveBinarize`), so settings can be changed and saved: `Preprocessor(steps=(Deskew(max_angle=3), AdaptiveBinarize(block_size=31)))`. A step appears at most once, and a binarization must be the last step.
+
+`estimate_skew` recovers the rotation applied by the scan simulation within **0.15°** (tested on generated scans of the 3 types at the `heavy` level; on 36 medium and heavy scans the largest error was 0.1°). It takes about 0.1 s per page at 300 dpi.
+
+The configuration recommended for scanned pages, and the measured gain, are in [ADR 0006](adr/0006-ocr-preprocessing.md) and [METRICS.md](../METRICS.md).
+
 ### Measuring the OCR error
 
 ```bash
 python scripts/evaluate_ocr.py --n 200 --seed 42 --jobs 10
 ```
 
-The script generates the documents, renders them, scans each one at the 4 levels with its own seed, reads them back with `extract_text` and prints the CER and WER per document type and level, with the protocol line to copy into `METRICS.md`. Options: `--levels`, `--scan-dpi` (200), `--ocr-dpi` (300), `--engine`, `--lang`, `--psm`, `--jobs`. Worker processes are started with `spawn`, and each runs Tesseract on one thread.
+The script generates the documents, renders them, scans each one at the 4 levels with its own seed, reads them back with `extract_text` and prints the CER and WER per document type and level, with the protocol line to copy into `METRICS.md`. Options: `--levels`, `--scan-dpi` (200), `--ocr-dpi` (300), `--engine`, `--lang`, `--psm`, `--jobs`, and `--preprocess` with one or more labels (`none deskew deskew+adaptive`): each scanned page is then read once per variant, and the report compares the variants, with the relative change of the CER against the first one. Worker processes are started with `spawn`, and each runs Tesseract on one thread.
 
 ## Text quality metrics
 
@@ -145,7 +170,7 @@ Definitions (ADR 0004):
 
 ## Design
 
-Recorded in [ADR 0003](adr/0003-page-routing.md) (routing), [ADR 0004](adr/0004-text-error-rates.md) (error rates) and [ADR 0005](adr/0005-ocr-engines.md) (OCR engines).
+Recorded in [ADR 0003](adr/0003-page-routing.md) (routing), [ADR 0004](adr/0004-text-error-rates.md) (error rates), [ADR 0005](adr/0005-ocr-engines.md) (OCR engines) and [ADR 0006](adr/0006-ocr-preprocessing.md) (preprocessing).
 
 - **Pure core, input/output at the edge.** `_routing.py` holds the decision (`route_page`) and the `RoutedPage` model, with no file access; `_pdf.py` reads the file with pypdfium2 and calls it. The rule is tested without any PDF.
 - **Library exceptions do not leak.** `pypdfium2.PdfiumError` is converted to `PdfReadError`, so callers do not depend on the PDF library.
@@ -154,5 +179,4 @@ Recorded in [ADR 0003](adr/0003-page-routing.md) (routing), [ADR 0004](adr/0004-
 
 ## Planned
 
-- OpenCV preprocessing (deskew, denoise, binarization) and its measured gain (#37); choice of Tesseract settings (`psm`) on a validation split.
 - docTR as a second engine, compared with Tesseract.

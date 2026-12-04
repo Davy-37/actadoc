@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **in progress**. `actadoc.generation` is implemented for the 3 document types (leases, sale agreements, energy certificates), as text, PDF and simulated scans (see [generation.md](generation.md)); `actadoc.ingestion` routes PDF pages between their text layer and OCR, and runs OCR with Tesseract (see [ingestion.md](ingestion.md)); image preprocessing and the other blocks are planned.
+Status: **in progress**. `actadoc.generation` is implemented for the 3 document types (leases, sale agreements, energy certificates), as text, PDF and simulated scans (see [generation.md](generation.md)); `actadoc.ingestion` routes PDF pages between their text layer and OCR, preprocesses scanned pages and runs OCR with Tesseract (see [ingestion.md](ingestion.md)); the other blocks are planned.
 
 ## Purpose
 

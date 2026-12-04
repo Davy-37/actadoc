@@ -7,7 +7,7 @@ This folder documents how ACTADOC is built and operated. It is written for contr
 | [problem-and-metrics.md](problem-and-metrics.md) | The problem ACTADOC addresses, the approach and the reasons behind it, the metrics of each block and why they were chosen (in French) |
 | [architecture.md](architecture.md) | Purpose, processing chain, components, repository layout, data and confidentiality |
 | [generation.md](generation.md) | Synthetic corpus generation: usage, ground-truth format, design |
-| [ingestion.md](ingestion.md) | PDF ingestion: page routing, OCR engines (Tesseract), text quality metrics (CER, WER), evaluation script, design |
+| [ingestion.md](ingestion.md) | PDF ingestion: page routing, OCR engines (Tesseract), preprocessing, text quality metrics (CER, WER), evaluation script, design |
 | [adr/](adr/README.md) | Architecture Decision Records: why each significant design choice was made |
 | [ci-cd.md](ci-cd.md) | Pre-commit, CI and release workflows |
 
