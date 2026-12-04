@@ -1,5 +1,6 @@
 """Command-line statistics of the synthetic corpus."""
 
+from actadoc.generation import CORPUS_VERSION
 from scripts.corpus_stats import main
 
 
@@ -8,6 +9,7 @@ def test_report_lists_every_type_entity_and_operation(capsys, monkeypatch):
     assert main(["--n", "2", "--seed", "1"]) == 0
     out = capsys.readouterr().out
     assert "2 documents per type, corpus seed 1" in out
+    assert f"corpus version {CORPUS_VERSION}, 2 documents per type" in out
     for name in ("`lease`", "`sale_agreement`", "`energy_certificate`"):
         assert name in out
     for name in ("`cadastral_reference`", "`termination_clause`", "`stamp`", "`jpeg`"):
