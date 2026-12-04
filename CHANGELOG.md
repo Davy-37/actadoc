@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Preprocessing of scanned pages: `estimate_skew` and `deskew` (projection profile, within 0.15°), `median_denoise`, `otsu_binarize`, `adaptive_binarize`; typed steps chained by a `Preprocessor` built from labels such as `deskew+adaptive`; `extract_text(..., preprocessor=...)`; `--preprocess` option of `scripts/evaluate_ocr.py` to compare variants; OpenCV added to the `ingestion` extra; ADR 0006 (#37).
 - OCR: `OcrEngine` interface and registry (`register_engine`, `get_engine`, `available_engines`), `TesseractEngine` (pytesseract, `fra`, `psm` option), `render_pages`, and `extract_text` returning a `DocumentText` with OCR on routed pages only; `scripts/evaluate_ocr.py` measures CER and WER per document type and scan level; CI installs Tesseract with French data on Ubuntu and macOS; ADR 0005 (#36).
 - Text quality metrics: `cer`, `wer`, `char_errors`, `word_errors` returning additive `ErrorCounts` (corpus rate = total errors / total reference length), `TextNormalizer` (NFC and whitespace by default; case, accents, punctuation optional); rapidfuzz added to the `ingestion` extra; ADR 0004 (#35).
 - PDF page routing: `route_pdf` reads the text layer of each page with pypdfium2 and routes the page to `native` (at least 25 visible characters) or `ocr`; `PdfReadError` for unreadable, empty or password-protected PDFs; ADR 0003 (#34).
