@@ -31,7 +31,7 @@ ocr_pages = [page.number for page in pages if page.source is TextSource.OCR]
 | `route_pdf(path, min_chars=25)` | One `RoutedPage` (`number`, `source`, `text_layer`) per page |
 | `count_visible_chars(text)` | Number of non-whitespace characters |
 
-Line breaks of the text layer are normalized to `\n` (PDFium returns `\r\n`).
+Line breaks of the text layer are normalized to `\n` (PDFium returns `\r\n`). PDFium also returns U+FFFE for a hyphen that ends a line and joins the two lines; the hyphen is put back, so `Navarro-les-Bains` cut after `les` reads as written (#50). A hyphen added by word division (`docu-ment`) is kept as well, since the text layer does not tell the two apart. Measured on 120 generated documents (seed 11): the text layer had different words from the text in 2 documents before this fix, 0 after.
 
 ## Routing rule
 

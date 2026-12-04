@@ -1,10 +1,17 @@
 """Reading text layers and routing the pages of a PDF file."""
 
 import numpy as np
+import pypdfium2 as pdfium
 import pytest
 from pypdf import PdfWriter
 
-from actadoc.generation import DocumentType, generate_documents, render_pdf, scan_pdf
+from actadoc.generation import (
+    DocumentBuilder,
+    DocumentType,
+    generate_documents,
+    render_pdf,
+    scan_pdf,
+)
 from actadoc.ingestion import PdfReadError, TextSource, read_text_layers, render_pages, route_pdf
 
 
@@ -40,6 +47,27 @@ def test_native_text_layer_has_the_generated_words(lease, native):
     layers = read_text_layers(native)
     assert len(layers) == 1
     assert layers[0].split() == lease.text.split()
+
+
+def test_hyphens_at_line_ends_are_restored(tmp_path):
+    # Regression test for #50: pdfium returns U+FFFE for a hyphen that ends a
+    # line. Words of growing length move the hyphenated name across line ends.
+    lines = [f"Le logement est situé {'a' * k} à Navarro-les-Bains." for k in range(40, 70)]
+    text = "TITRE\n" + "\n".join(lines) + "\n"
+    doc = (
+        DocumentBuilder()
+        .text(text)
+        .build(doc_id="lease-00000", doc_type=DocumentType.LEASE, seed=0)
+    )
+    path = render_pdf(doc, tmp_path / "hyphens.pdf")
+
+    pdf = pdfium.PdfDocument(path)
+    raw = "".join(page.get_textpage().get_text_range() for page in pdf)
+    pdf.close()
+    assert "\ufffe" in raw  # the layout does cut the name at a hyphen
+    layers = read_text_layers(path)
+    assert "\ufffe" not in "".join(layers)
+    assert " ".join(layers).split() == text.split()
 
 
 def test_line_breaks_are_normalized(native):

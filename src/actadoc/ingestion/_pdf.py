@@ -20,9 +20,21 @@ class PdfReadError(ValueError):
     """
 
 
-def _normalize_newlines(text: str) -> str:
-    r"""Replace ``\r\n`` and ``\r`` line breaks with ``\n``."""
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+# pdfium returns this code point for a hyphen that ends a line, and drops the
+# line break after it.
+_LINE_END_HYPHEN = "\ufffe"
+
+
+def _clean_text_layer(text: str) -> str:
+    r"""Normalize line breaks to ``\n`` and restore hyphens at line ends.
+
+    pdfium replaces a hyphen that ends a line with U+FFFE and joins the two
+    lines. The hyphen is put back, so that ``Navarro-les-Bains`` cut after
+    ``les`` reads as written on the page. A hyphen added by word division
+    (``docu-ment``) is kept too: it cannot be told apart from a hyphen that
+    belongs to the word.
+    """
+    return text.replace("\r\n", "\n").replace("\r", "\n").replace(_LINE_END_HYPHEN, "-")
 
 
 def _open(path: Path) -> Any:
@@ -61,7 +73,7 @@ def read_text_layers(path: Path) -> list[str]:
     """
     document = _open(path)
     try:
-        return [_normalize_newlines(page.get_textpage().get_text_range()) for page in document]
+        return [_clean_text_layer(page.get_textpage().get_text_range()) for page in document]
     finally:
         document.close()
 
