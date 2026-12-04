@@ -6,5 +6,6 @@ An ADR records one significant design decision: its context, the options conside
 |---|---|---|
 | [0001](0001-synthetic-document-generation.md) | Design of the synthetic document generator | Accepted |
 | [0002](0002-scan-simulation.md) | Design of the scan simulation | Accepted |
+| [0003](0003-page-routing.md) | Routing PDF pages between the text layer and OCR | Accepted |
 
 Template: copy an existing ADR and keep the sections *Context*, *Decision*, *Alternatives considered*, *Consequences*.
