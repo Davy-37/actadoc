@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import random
-import re
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -12,7 +11,7 @@ from faker import Faker
 from actadoc.generation._base import DocumentGenerator, register_generator
 from actadoc.generation._builder import DocumentBuilder
 from actadoc.generation._energy_classes import energy_class
-from actadoc.generation._formats import format_amount, format_date, format_surface
+from actadoc.generation._formats import city_of, format_amount, format_date, format_surface
 from actadoc.generation._schema import DocumentType, EntityType
 from actadoc.generation._variation import TextVariation
 
@@ -115,8 +114,6 @@ _P_DEPOSIT_WITHOUT_HEADING = 0.3
 _P_INVENTORY = 0.5
 _P_DIAGNOSTICS = 0.4
 _P_SIGNATURE_BLOCK = 0.6
-
-_CITY = re.compile(r"\b\d{5} (.+)$")
 
 
 @register_generator(DocumentType.LEASE)
@@ -246,11 +243,11 @@ class LeaseGenerator(DocumentGenerator):
         heading = text.heading(text.pick(("Clause résolutoire", "Résiliation de plein droit")))
         builder.text(f"{heading}\n").entity(clause, EntityType.TERMINATION_CLAUSE, "termination")
 
-        city = _CITY.search(address)
+        city = city_of(address)
         closings = _CLOSINGS if city else _CLOSINGS[:-1]
         before, after = text.pick(closings)
         (
-            builder.text("\n\n" + before.format(city=city.group(1) if city else ""))
+            builder.text("\n\n" + before.format(city=city))
             .entity(signature, EntityType.DATE, "signature_date", signature_norm)
             .text(after + "\n")
         )
