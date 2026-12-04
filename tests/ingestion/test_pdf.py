@@ -1,10 +1,12 @@
 """Reading text layers and routing the pages of a PDF file."""
 
+import numpy as np
 import pytest
 from pypdf import PdfWriter
 
 from actadoc.generation import DocumentType, generate_documents, render_pdf, scan_pdf
 from actadoc.ingestion import PdfReadError, TextSource, read_text_layers, route_pdf
+from actadoc.ingestion._pdf import render_pages
 
 
 @pytest.fixture(scope="module")
@@ -111,3 +113,35 @@ def test_pdf_with_user_password_is_rejected(native, tmp_path):
 
 def test_read_error_is_a_value_error():
     assert issubclass(PdfReadError, ValueError)
+
+
+def test_pages_are_rendered_in_grayscale_at_the_requested_resolution(native):
+    images = render_pages(native, dpi=50)
+    assert list(images) == [1]
+    image = images[1]
+    assert image.dtype == np.uint8 and image.ndim == 2
+    height, width = image.shape
+    assert (width, height) == pytest.approx((8.27 * 50, 11.69 * 50), abs=2)  # A4 in inches
+    assert image.min() < 128 < image.max()  # dark text on a light page
+
+
+def test_only_requested_pages_are_rendered_in_order(native, scanned, tmp_path):
+    mixed = write_pdf(tmp_path / "mixed.pdf", native, scanned, native)
+    assert list(render_pages(mixed, dpi=20, pages=[3, 2, 3])) == [2, 3]
+    assert render_pages(mixed, dpi=20, pages=[]) == {}
+
+
+@pytest.mark.parametrize("number", [0, 2])
+def test_page_out_of_range_is_rejected(native, number):
+    with pytest.raises(ValueError, match="out of range 1..1"):
+        render_pages(native, dpi=20, pages=[number])
+
+
+def test_invalid_resolution_is_rejected(native):
+    with pytest.raises(ValueError, match="dpi"):
+        render_pages(native, dpi=0)
+
+
+def test_rendering_a_missing_file_is_rejected(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        render_pages(tmp_path / "missing.pdf")
