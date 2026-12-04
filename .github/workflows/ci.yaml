@@ -66,7 +66,7 @@ jobs:
       - name: Show Tesseract version and languages
         run: tesseract --version && tesseract --list-langs
       - name: Install project
-        run: pip install -e ".[dev,generation,ingestion]"
+        run: pip install -e ".[dev,evaluation,generation,ingestion]"
       - name: Type check
         run: mypy src
       - name: Run tests with coverage

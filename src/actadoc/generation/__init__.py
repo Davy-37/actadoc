@@ -15,6 +15,13 @@ from actadoc.generation._base import (
     register_generator,
 )
 from actadoc.generation._builder import DocumentBuilder, GeneratedDocument
+from actadoc.generation._difficulty import (
+    VocabularyShare,
+    classification_accuracy,
+    excerpts,
+    vocabulary,
+    vocabulary_overlap,
+)
 from actadoc.generation._energy_certificate import EnergyCertificateGenerator
 from actadoc.generation._energy_classes import ENERGY_CLASSES, energy_class
 from actadoc.generation._io import write_corpus
@@ -32,6 +39,7 @@ from actadoc.generation._scan import (
 )
 from actadoc.generation._scanner import count_pages, rasterize_pdf, scan_pdf
 from actadoc.generation._schema import (
+    CORPUS_VERSION,
     SCHEMA_VERSION,
     DocumentType,
     Entity,
@@ -50,14 +58,11 @@ from actadoc.generation._stats import (
 from actadoc.generation._variation import HeadingStyle, TextVariation
 
 __all__ = [
-    "ENERGY_CLASSES",
-    "OPERATION_NAMES",
-    "PROFILES",
-    "SCAN_SCHEMA_VERSION",
-    "SCHEMA_VERSION",
+    "CORPUS_VERSION",
     "DocumentBuilder",
     "DocumentGenerator",
     "DocumentType",
+    "ENERGY_CLASSES",
     "EnergyCertificateGenerator",
     "Entity",
     "EntityType",
@@ -65,18 +70,25 @@ __all__ = [
     "GroundTruth",
     "HeadingStyle",
     "LeaseGenerator",
+    "OPERATION_NAMES",
+    "PROFILES",
+    "SCAN_SCHEMA_VERSION",
+    "SCHEMA_VERSION",
     "SaleAgreementGenerator",
     "ScanLevel",
     "ScanProfile",
     "ScanRecord",
     "Summary",
     "TextVariation",
+    "VocabularyShare",
     "apply_operations",
+    "classification_accuracy",
     "count_pages",
     "document_seed",
     "energy_class",
     "energy_class_counts",
     "entity_counts",
+    "excerpts",
     "generate_documents",
     "get_generator",
     "operation_rates",
@@ -87,6 +99,8 @@ __all__ = [
     "scan_pdf",
     "summarize",
     "to_html",
+    "vocabulary",
+    "vocabulary_overlap",
     "word_counts",
     "write_corpus",
 ]

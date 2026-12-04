@@ -3,7 +3,15 @@
 import pytest
 from pydantic import ValidationError
 
-from actadoc.generation import DocumentType, Entity, EntityType, GroundTruth
+from actadoc.generation import (
+    CORPUS_VERSION,
+    SCHEMA_VERSION,
+    DocumentType,
+    Entity,
+    EntityType,
+    GroundTruth,
+    generate_documents,
+)
 
 TEXT = "Bail entre Jean Dupont et Marie Martin. Loyer : 850,00 euros."
 
@@ -29,7 +37,13 @@ def entities():
 
 
 def ground_truth(entities):
-    return GroundTruth(doc_id="lease-0001", doc_type=DocumentType.LEASE, seed=42, entities=entities)
+    return GroundTruth(
+        doc_id="lease-0001",
+        doc_type=DocumentType.LEASE,
+        seed=42,
+        entities=entities,
+        corpus_version=CORPUS_VERSION,
+    )
 
 
 def test_valid_ground_truth_matches_text(entities):
@@ -71,7 +85,13 @@ def test_unknown_entity_type_is_rejected():
 
 def test_negative_seed_is_rejected(entities):
     with pytest.raises(ValidationError):
-        GroundTruth(doc_id="lease-0001", doc_type="lease", seed=-1, entities=entities)
+        GroundTruth(
+            doc_id="lease-0001",
+            doc_type="lease",
+            seed=-1,
+            entities=entities,
+            corpus_version=CORPUS_VERSION,
+        )
 
 
 def test_overlapping_entities_are_rejected(entities):
@@ -101,3 +121,17 @@ def test_ground_truth_is_immutable(entities):
     gt = ground_truth(entities)
     with pytest.raises(ValidationError):
         gt.seed = 7
+
+
+def test_corpus_version_is_recorded_and_required(entities):
+    gt = ground_truth(entities)
+    assert (gt.corpus_version, gt.schema_version) == (CORPUS_VERSION, SCHEMA_VERSION)
+    data = gt.model_dump()
+    del data["corpus_version"]
+    with pytest.raises(ValidationError, match="corpus_version"):
+        GroundTruth.model_validate(data)
+
+
+def test_generated_documents_carry_the_corpus_version():
+    (doc,) = generate_documents(DocumentType.LEASE, n=1, seed=0)
+    assert doc.ground_truth.corpus_version == CORPUS_VERSION

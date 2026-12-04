@@ -18,6 +18,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from actadoc.generation import (
+    CORPUS_VERSION,
     OPERATION_NAMES,
     DocumentType,
     EntityType,
@@ -71,7 +72,8 @@ def report(
     n = len(next(iter(corpus.values())))
     everything = [doc for docs in corpus.values() for doc in docs]
     parts = [
-        f"Measured on {date.today().isoformat()}: {n} documents per type, corpus seed {seed}, "
+        f"Measured on {date.today().isoformat()}: corpus version {CORPUS_VERSION}, "
+        f"{n} documents per type, corpus seed {seed}, "
         f"Faker {version('faker')}. Command: `python scripts/corpus_stats.py --n {n} --seed {seed}`."
     ]
 

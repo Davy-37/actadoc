@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from actadoc.generation import DocumentType, ScanLevel
+from actadoc.generation import CORPUS_VERSION, DocumentType, ScanLevel
 from actadoc.ingestion import ErrorCounts, OcrEngine, _ocr, register_engine
 from scripts.evaluate_ocr import PageResult, main, report
 
@@ -64,6 +64,7 @@ def test_command_line_runs_with_any_registered_engine(empty_engine, capsys, monk
     assert main(argv) == 0
     out = capsys.readouterr().out
     assert "1 documents per type, corpus seed 1, scan at 50 dpi, OCR at 50 dpi" in out
+    assert f"corpus version {CORPUS_VERSION}, 1 documents per type" in out
     assert "engine `empty 0`" in out
     assert "| `clean` | 100.00% | 100.00% | 100.00% | 100.00% |" in out  # nothing read
     for table in out.split("\n\n"):

@@ -6,7 +6,15 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
+"""Version of the ground-truth structure; 1.1 adds ``corpus_version``."""
+
+CORPUS_VERSION = "2.0"
+"""Version of the generated content, bumped when the same seed gives different documents.
+
+``1.0``: one fixed template per document type. ``2.0``: wording and layout
+vary between documents (#43); entity values are the same as in ``1.0``.
+"""
 
 
 class DocumentType(StrEnum):
@@ -88,6 +96,10 @@ class GroundTruth(BaseModel):
         Seed used to generate this document, so that it can be regenerated.
     entities : list of Entity
         Labelled spans, sorted by ``start`` and non-overlapping.
+    corpus_version : str
+        Version of the generator content that produced the document, see
+        :data:`CORPUS_VERSION`. Required, so that a file from an older corpus
+        is not read as the current one.
     schema_version : str, default=SCHEMA_VERSION
         Version of this schema, bumped when its structure changes.
 
@@ -103,6 +115,7 @@ class GroundTruth(BaseModel):
     doc_type: DocumentType
     seed: int = Field(ge=0)
     entities: list[Entity]
+    corpus_version: str = Field(min_length=1)
     schema_version: str = SCHEMA_VERSION
 
     @model_validator(mode="after")
