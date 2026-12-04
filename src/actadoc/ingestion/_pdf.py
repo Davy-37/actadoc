@@ -1,9 +1,14 @@
-"""Reading PDF files: text layers and routing (input/output at the edge)."""
+"""Reading PDF files: text layers, page images and routing (input/output at the edge)."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
+import numpy as np
+
+from actadoc.ingestion._ocr import Image
 from actadoc.ingestion._routing import MIN_NATIVE_CHARS, RoutedPage, route_page
 
 
@@ -18,6 +23,19 @@ class PdfReadError(ValueError):
 def _normalize_newlines(text: str) -> str:
     r"""Replace ``\r\n`` and ``\r`` line breaks with ``\n``."""
     return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _open(path: Path) -> Any:
+    """Open a PDF with pypdfium2, converting its errors to the project's."""
+    import pypdfium2 as pdfium
+
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} does not exist or is not a file")
+    try:
+        return pdfium.PdfDocument(path)
+    except pdfium.PdfiumError as error:
+        raise PdfReadError(f"cannot read {path} as a PDF: {error}") from error
 
 
 def read_text_layers(path: Path) -> list[str]:
@@ -41,17 +59,59 @@ def read_text_layers(path: Path) -> list[str]:
     PdfReadError
         If the file is not a PDF, is damaged or empty, or needs a password.
     """
-    import pypdfium2 as pdfium
-
-    path = Path(path)
-    if not path.is_file():
-        raise FileNotFoundError(f"{path} does not exist or is not a file")
-    try:
-        document = pdfium.PdfDocument(path)
-    except pdfium.PdfiumError as error:
-        raise PdfReadError(f"cannot read {path} as a PDF: {error}") from error
+    document = _open(path)
     try:
         return [_normalize_newlines(page.get_textpage().get_text_range()) for page in document]
+    finally:
+        document.close()
+
+
+def render_pages(
+    path: Path, dpi: int = 300, pages: Iterable[int] | None = None
+) -> dict[int, Image]:
+    """Render pages of a PDF to grayscale images, for OCR.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        PDF to read.
+    dpi : int, default=300
+        Resolution in dots per inch, ``>= 1``. 300 dpi is the usual
+        resolution for OCR.
+    pages : iterable of int or None, default=None
+        Numbers of the pages to render, starting at 1; all pages if ``None``.
+
+    Returns
+    -------
+    dict of int to numpy.ndarray
+        Grayscale ``uint8`` image of each requested page, by page number, in
+        increasing order.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist or is not a file.
+    PdfReadError
+        If the file is not a PDF, is damaged or empty, or needs a password.
+    ValueError
+        If ``dpi`` is lower than 1 or a page number is out of range.
+    """
+    if dpi < 1:
+        raise ValueError(f"dpi must be positive, got {dpi}")
+    document = _open(path)
+    try:
+        count = len(document)
+        numbers = range(1, count + 1) if pages is None else sorted(set(pages))
+        for number in numbers:
+            if not 1 <= number <= count:
+                raise ValueError(f"page {number} is out of range 1..{count}")
+        return {
+            number: np.asarray(
+                document[number - 1].render(scale=dpi / 72, grayscale=True).to_pil(),
+                dtype=np.uint8,
+            )
+            for number in numbers
+        }
     finally:
         document.close()
 

@@ -53,16 +53,24 @@ jobs:
       # WeasyPrint (PDF rendering) needs Pango from the system
       - name: Install system libraries (Ubuntu)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+        run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 tesseract-ocr tesseract-ocr-fra
       - name: Install system libraries (macOS)
         if: runner.os == 'macOS'
         # Homebrew libraries are not on the default library path of the runner's Python
+        # French OCR data pinned to tessdata 4.1.0, the version of the Ubuntu package
         run: |
-          brew install pango
+          brew install pango tesseract
           echo "DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+          curl -fsSL -o "$(brew --prefix)/share/tessdata/fra.traineddata" \
+            https://github.com/tesseract-ocr/tessdata/raw/4.1.0/fra.traineddata
+      - name: Show Tesseract version and languages
+        run: tesseract --version && tesseract --list-langs
       - name: Install project
         run: pip install -e ".[dev,generation,ingestion]"
       - name: Type check
         run: mypy src
       - name: Run tests with coverage
+        # Tesseract tests must run in CI, not be skipped
+        env:
+          ACTADOC_REQUIRE_TESSERACT: "1"
         run: pytest -q --cov --cov-report=term-missing

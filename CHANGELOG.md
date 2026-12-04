@@ -11,10 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - README: outdated week-by-week schedule replaced by the list of blocks and target metrics; progress now tracked in issues and milestones (#14).
 - Tests: one sub-folder per block in `tests/`, mirroring the package (`tests/generation/`); pytest runs in `importlib` import mode (#16).
 - Contributing guide: several small commits per pull request; branch protection documented as configured (0 required approvals while there is a single maintainer) (#20).
-- Dependencies: the `ingestion` extra holds `pypdfium2` and `pytesseract` only; PyMuPDF (AGPL), pdfplumber and docTR removed until used; CI installs the `ingestion` extra (#34).
+- Dependencies: the `ingestion` extra holds `pypdfium2` and `pytesseract` (later also `rapidfuzz`, `numpy`, `pillow`); PyMuPDF (AGPL), pdfplumber and docTR removed until used; CI installs the `ingestion` extra (#34).
 
 ### Added
 
+- OCR: `OcrEngine` interface and registry (`register_engine`, `get_engine`, `available_engines`), `TesseractEngine` (pytesseract, `fra`, `psm` option), `render_pages`, and `extract_text` returning a `DocumentText` with OCR on routed pages only; `scripts/evaluate_ocr.py` measures CER and WER per document type and scan level; CI installs Tesseract with French data on Ubuntu and macOS; ADR 0005 (#36).
 - Text quality metrics: `cer`, `wer`, `char_errors`, `word_errors` returning additive `ErrorCounts` (corpus rate = total errors / total reference length), `TextNormalizer` (NFC and whitespace by default; case, accents, punctuation optional); rapidfuzz added to the `ingestion` extra; ADR 0004 (#35).
 - PDF page routing: `route_pdf` reads the text layer of each page with pypdfium2 and routes the page to `native` (at least 25 visible characters) or `ocr`; `PdfReadError` for unreadable, empty or password-protected PDFs; ADR 0003 (#34).
 - Documentation: `docs/problem-and-metrics.md` explains the problem, the approach and the choice of metrics per block; short summary at the top of the README (#32).

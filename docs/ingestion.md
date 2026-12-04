@@ -1,6 +1,6 @@
 # PDF ingestion
 
-Status: **in progress**. Page routing, native text extraction (#34) and text quality metrics (#35) are implemented. OCR (#36) and image preprocessing (#37) are planned.
+Status: **in progress**. Page routing, native text extraction (#34), text quality metrics (#35) and OCR with Tesseract (#36) are implemented. Image preprocessing (#37) is planned.
 
 ## Purpose
 
@@ -52,6 +52,67 @@ Checked by the tests on generated documents of the 3 types: every page of a nati
 
 `PdfReadError` is a subclass of `ValueError`. A PDF protected by an owner password only (printing or copying restricted) opens without a password and is read normally.
 
+## OCR
+
+### Installation
+
+Tesseract is a system program, with one data file per language:
+
+```bash
+sudo apt install tesseract-ocr tesseract-ocr-fra     # Debian/Ubuntu
+brew install tesseract tesseract-lang                # macOS (all languages)
+tesseract --list-langs                               # must list fra
+```
+
+If Tesseract or the `fra` data is missing, creating the engine raises `OcrUnavailableError` with these instructions.
+
+### Usage
+
+```python
+from actadoc.ingestion import extract_text, get_engine
+
+engine = get_engine("tesseract", lang="fra")          # psm=3 by default
+document = extract_text("contract.scan.pdf", engine)  # pages rendered at 300 dpi
+document.text                  # text of all pages, separated by an empty line
+document.pages[0].source       # TextSource.OCR
+document.ocr_engine            # 'tesseract 5.3.4 (lang=fra, psm=3)'
+```
+
+Only pages routed to OCR are rendered and recognized; native pages keep their text layer. `extract_text(path)` without an engine works for PDFs that have a text layer on every page, and raises `ValueError` otherwise.
+
+| Name | Role |
+|---|---|
+| `OcrEngine` | Abstract engine: `recognize(image)` checks a grayscale `uint8` page and calls `_recognize`; `version` describes the engine and its settings |
+| `register_engine(name)`, `get_engine(name, **options)`, `available_engines()` | Registry of engines by name |
+| `TesseractEngine(lang="fra", psm=3)` | Tesseract through pytesseract, registered as `"tesseract"` |
+| `render_pages(path, dpi=300, pages=None)` | Grayscale images of PDF pages, by page number |
+| `extract_text(path, engine=None, dpi=300)` | `DocumentText`: `pages` (`PageText`: number, source, text), `ocr_engine`, `dpi` |
+
+### Adding an engine
+
+```python
+from actadoc.ingestion import OcrEngine, register_engine
+
+@register_engine("my-engine")
+class MyEngine(OcrEngine):
+    @property
+    def version(self) -> str:
+        return "1.0"
+
+    def _recognize(self, image) -> str:
+        ...  # image: 2-D uint8 array, already checked
+```
+
+The module must be imported for the engine to be registered (Tesseract is imported by `actadoc.ingestion`). Engines that send pages to an external service must not be used on real documents.
+
+### Measuring the OCR error
+
+```bash
+python scripts/evaluate_ocr.py --n 200 --seed 42 --jobs 10
+```
+
+The script generates the documents, renders them, scans each one at the 4 levels with its own seed, reads them back with `extract_text` and prints the CER and WER per document type and level, with the protocol line to copy into `METRICS.md`. Options: `--levels`, `--scan-dpi` (200), `--ocr-dpi` (300), `--engine`, `--lang`, `--psm`, `--jobs`. Worker processes are started with `spawn`, and each runs Tesseract on one thread.
+
 ## Text quality metrics
 
 The OCR and the preprocessing are judged by comparing their output with the generated text of the document.
@@ -84,7 +145,7 @@ Definitions (ADR 0004):
 
 ## Design
 
-Recorded in [ADR 0003](adr/0003-page-routing.md) (routing) and [ADR 0004](adr/0004-text-error-rates.md) (error rates).
+Recorded in [ADR 0003](adr/0003-page-routing.md) (routing), [ADR 0004](adr/0004-text-error-rates.md) (error rates) and [ADR 0005](adr/0005-ocr-engines.md) (OCR engines).
 
 - **Pure core, input/output at the edge.** `_routing.py` holds the decision (`route_page`) and the `RoutedPage` model, with no file access; `_pdf.py` reads the file with pypdfium2 and calls it. The rule is tested without any PDF.
 - **Library exceptions do not leak.** `pypdfium2.PdfiumError` is converted to `PdfReadError`, so callers do not depend on the PDF library.
@@ -93,5 +154,5 @@ Recorded in [ADR 0003](adr/0003-page-routing.md) (routing) and [ADR 0004](adr/00
 
 ## Planned
 
-- `OcrEngine` interface, Tesseract engine and baseline error per scan level (#36).
-- OpenCV preprocessing (deskew, denoise, binarization) and its measured gain (#37).
+- OpenCV preprocessing (deskew, denoise, binarization) and its measured gain (#37); choice of Tesseract settings (`psm`) on a validation split.
+- docTR as a second engine, compared with Tesseract.
