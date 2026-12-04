@@ -25,6 +25,7 @@ _(à compléter au fil des blocs)_
 - **Types d'entités déséquilibrés** : 200 références cadastrales (compromis de vente uniquement) contre 1 400 montants ; une moyenne du F1 masquerait la classe rare.
 - **Scans simulés simples** : une seule couche de gris (pas de couleur, donc un tampon rouge devient gris), tampons dessinés avec une police OpenCV sans accents, plis rectilignes, pas de taches, de pages coupées ni d'agrafes. Le réalisme doit être vérifié sur le corpus réel (#6) ; l'écart d'OCR synthétique/réel sera mesuré dans METRICS.md.
 - **Niveaux de dégradation définis par le projet** : `light`, `medium`, `heavy` sont des réglages choisis à la main pour comparer des résultats entre eux ; ils ne correspondent à aucune norme de qualité de scan.
+- **Routage natif / OCR fondé sur le seul nombre de caractères** : une page est lue depuis sa couche texte si celle-ci compte au moins 25 caractères visibles. Un PDF scanné qui contient déjà une couche OCR (PDF « interrogeable ») est donc lu avec cette couche, erreurs comprises, et une couche texte mal encodée (caractères qui ne correspondent pas aux glyphes affichés) donne un texte faux. Le seuil a été choisi sur le corpus synthétique (510 à 872 caractères par page native, 0 par page scannée) ; il doit être vérifié sur le corpus réel (#6).
 - **Octets des PDF reproductibles sur une même machine seulement** : les polices viennent du système, donc deux machines produisent des PDF différents (mise en page, glyphes). Le texte et la vérité terrain, eux, sont identiques.
 
 ## Hors périmètre — non revendiqué
