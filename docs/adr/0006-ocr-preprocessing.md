@@ -1,6 +1,6 @@
 # ADR 0006 — Preprocessing of scanned pages and choice of the OCR settings
 
-- Status: Proposed (protocol fixed before any measurement; the result is added below once measured)
+- Status: Accepted (protocol committed before any measurement, in b949a96; result added after the validation run)
 - Date: 2026-12-04
 - Issue: #37 (sub-issue of #3)
 
@@ -61,4 +61,27 @@ Rules checked by the model: a step appears at most once; at most one binarizatio
 
 ## Result
 
-To be completed with the validation results and the chosen configuration.
+Validation run on 2026-12-04 (corpus seed 7, 30 documents per type, 360 scanned pages per configuration, Tesseract 5.3.4 `fra`). CER per level; the mean over the 4 levels equals the CER over all pages, since each level holds the same documents.
+
+| Configuration | `clean` | `light` | `medium` | `heavy` | All pages |
+|---|---|---|---|---|---|
+| **`psm 3`, `deskew+median+otsu`** | 0.27 % | 0.26 % | 4.27 % | 13.17 % | **4.49 %** |
+| `psm 3`, `median` | 0.31 % | 0.22 % | 4.15 % | 13.89 % | 4.64 % |
+| `psm 3`, `deskew` | 0.26 % | 0.24 % | 3.95 % | 15.98 % | 5.11 % |
+| `psm 3`, `deskew+otsu` | 0.24 % | 0.27 % | 4.02 % | 16.14 % | 5.17 % |
+| `psm 3`, `none` (baseline) | 0.26 % | 0.24 % | 3.99 % | 16.34 % | 5.21 % |
+| `psm 3`, `otsu` | 0.24 % | 0.26 % | 4.05 % | 16.52 % | 5.27 % |
+| `psm 6`, `deskew+median+adaptive` (best `psm 6`) | 0.23 % | 0.24 % | 4.19 % | 27.13 % | 7.95 % |
+| `psm 3`, `adaptive` | 0.36 % | 0.30 % | 7.85 % | 46.90 % | 13.85 % |
+| `psm 6`, `none` | 0.21 % | 0.24 % | 1.62 % | 98.63 % | 25.17 % |
+
+The full tables (18 configurations, CER and WER) are in [METRICS.md](../../METRICS.md).
+
+**Chosen: `psm 3` with `deskew+median+otsu`.** It has the lowest CER over all pages; its `clean` CER (0.27 %) is within 0.1 point of the baseline (0.26 %); the next configuration is 0.15 point behind, more than the 0.05 point tie margin.
+
+Observations:
+
+- **`psm 6` fails on `heavy` scans** (CER 98.6 % without preprocessing) while it is the best mode on `medium` scans (1.6 % against 4.0 %). A test on a single heavy scan before this protocol had suggested the opposite (5 % against 16 %); choosing on that impression would have been wrong.
+- **The adaptive threshold with its default settings makes OCR worse** on every level (`heavy` +187 % with `psm 3`). Its settings were not tuned on the validation data; this is reported as measured.
+- **The median filter is the step that helps most** on `heavy` scans (−15 % alone); deskew alone changes little (−2 %), since rotations stay within ±3°.
+- **Otsu binarization halves the OCR time** (about 2.8 s per page against 5.1 s), as Tesseract no longer binarizes the page itself.
