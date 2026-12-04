@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from actadoc.generation import (
+    CORPUS_VERSION,
     DocumentType,
     GeneratedDocument,
     ScanLevel,
@@ -285,7 +286,8 @@ def main(argv: list[str] | None = None) -> int:
         ["python scripts/evaluate_ocr.py", *(sys.argv[1:] if argv is None else argv)]
     )
     protocol = (
-        f"Measured on {date.today().isoformat()}: {args.n} documents per type, corpus seed "
+        f"Measured on {date.today().isoformat()}: corpus version {CORPUS_VERSION}, "
+        f"{args.n} documents per type, corpus seed "
         f"{args.seed}, scan at {args.scan_dpi} dpi, OCR at {args.ocr_dpi} dpi, engine "
         f"`{engine.name} {engine.version}`, default normalization (NFC, whitespace). "
         f"Command: `{command}`."
