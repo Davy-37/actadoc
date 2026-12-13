@@ -2,10 +2,17 @@
 
 Training and evaluation samples follow the protocol of ADR 0008: build them
 with :func:`training_samples` and :func:`evaluation_samples`.
-Metrics are in :func:`confusion_matrix`, :func:`accuracy`,
+Classifiers share the :class:`Classifier` interface; :class:`TfidfClassifier`
+is the baseline. Metrics are in :func:`confusion_matrix`, :func:`accuracy`,
 :func:`macro_f1` and :func:`bootstrap_macro_f1`.
 """
 
+from actadoc.classification._classifier import (
+    Classifier,
+    NotFittedError,
+    Probabilities,
+    TfidfClassifier,
+)
 from actadoc.classification._metrics import (
     ConfusionMatrix,
     accuracy,
@@ -31,15 +38,19 @@ from actadoc.classification._samples import (
 )
 
 __all__ = [
+    "Classifier",
     "ConfusionMatrix",
     "EVALUATION_EXCERPTS",
     "EVALUATION_EXCERPTS_PER_DOCUMENT",
     "FULL",
+    "NotFittedError",
+    "Probabilities",
     "SPLITS",
     "Sample",
     "Split",
     "TRAIN_EXCERPTS",
     "TRAIN_EXCERPTS_PER_DOCUMENT",
+    "TfidfClassifier",
     "accuracy",
     "bootstrap_macro_f1",
     "confusion_matrix",
