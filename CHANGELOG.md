@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- OCR preprocessing: chosen again on the validation data of corpus 2.0 with the protocol of ADR 0006; the recommended configuration becomes `psm 3` with `median` (CER of the test corpus −6.6 %), replacing `deskew+median+otsu`; ADR 0009 (#53).
 - README: outdated week-by-week schedule replaced by the list of blocks and target metrics; progress now tracked in issues and milestones (#14).
 - Tests: one sub-folder per block in `tests/`, mirroring the package (`tests/generation/`); pytest runs in `importlib` import mode (#16).
 - Contributing guide: several small commits per pull request; branch protection documented as configured (0 required approvals while there is a single maintainer) (#20).
