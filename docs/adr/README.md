@@ -11,5 +11,6 @@ An ADR records one significant design decision: its context, the options conside
 | [0005](0005-ocr-engines.md) | OCR engines behind an interface, Tesseract first | Accepted |
 | [0006](0006-ocr-preprocessing.md) | Preprocessing of scanned pages and choice of the OCR settings | Accepted |
 | [0007](0007-text-variation.md) | Variation of the wording and layout of synthetic documents | Accepted |
+| [0008](0008-classification-protocol.md) | Evaluation protocol of the document classifiers | Accepted |
 
 Template: copy an existing ADR and keep the sections *Context*, *Decision*, *Alternatives considered*, *Consequences*.
