@@ -8,7 +8,7 @@ Valeurs mesurées, avec leur date et leur protocole. Une case vide correspond à
 | OCR | CER avec prétraitement `deskew+median+otsu` (tous types) | 0,28 % `clean` · 0,27 % `light` · 3,47 % `medium` · 11,26 % `heavy` | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus 2.0, corpus de test |
 | OCR | Gain relatif du prétraitement | CER +0,7 % sur toutes les pages (−0 % `heavy`, +6 % `medium`) ; temps −40 % (corpus 1.0 : CER −4,1 %) | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus 2.0, corpus de test |
 | Corpus | Difficulté : exactitude TF-IDF sur 20 mots consécutifs | 86,6 % (corpus 2.0 ; 92,2 % en 1.0) ; 100 % sur document entier | 2026-12-04 | [Difficulté du corpus](#difficulté-du-corpus) |
-| Classification | Exactitude, référence TF-IDF | | | |
+| Classification | Exactitude (F1 macro), référence TF-IDF sur texte natif | 100 % `full` · 92,2 % (92,2 %, IC 95 % 91,2–93,1 %) `excerpt-5` · 100 % `excerpt-20` | 2026-12-13 | [Classification](#classification--référence-tf-idf), ADR 0008, corpus 2.0, corpus de test |
 | Classification | Exactitude, CamemBERT affiné | | | |
 | Classification | F1 macro du modèle retenu | | | |
 | Confiance | ECE avant recalage | | | |
@@ -320,6 +320,61 @@ Lecture :
 - **`psm 6` échoue sur `heavy`** (CER 98,6 % sans prétraitement) alors qu'il est le meilleur mode sur `medium` (1,6 % contre 4,0 %).
 - **Le seuil adaptatif, avec ses réglages par défaut, dégrade l'OCR** à tous les niveaux (+187 % sur `heavy` avec `psm 3`).
 - **Le filtre médian est l'étape la plus utile sur `heavy`** (−15 % seul) ; le redressement seul change peu (−2 %), les rotations restant sous 3°.
+
+## Classification — référence TF-IDF
+
+Protocole fixé par [ADR 0008](docs/adr/0008-classification-protocol.md) avant tout entraînement : réglages choisis sur la validation (graine 7), corpus de test (graine 42) lu une seule fois. Les tableaux sont produits par `scripts/evaluate_classifier.py`. Entrées : texte natif du document entier (`full`) et extraits de 5 ou 20 mots consécutifs, 5 par document. Les entrées OCR (`ocr-medium`, `ocr-heavy`) seront ajoutées avec #57.
+
+Measured on 2026-12-13: corpus version 2.0; train seed 1 (300 per type), validation seed 7 (100 per type), test seed 42 (200 per type); 5400 training samples; model family `tfidf`, scikit-learn 1.9.1; bootstrap of documents, 1000 draws, seed 0. Command: `python scripts/evaluate_classifier.py --model tfidf`.
+
+Validation (macro F1), used to choose the settings:
+
+| Candidate | `full` | `excerpt-5` | `excerpt-20` | Mean |
+|---|---|---|---|---|
+| `tfidf(c=0.3, ngram_max=1, sublinear_tf=True)` | 100.0% | 89.5% | 99.7% | 96.4% |
+| `tfidf(c=1, ngram_max=1, sublinear_tf=True)` | 100.0% | 90.2% | 99.9% | 96.7% |
+| `tfidf(c=3, ngram_max=1, sublinear_tf=True)` | 100.0% | 90.7% | 99.9% | 96.9% |
+| `tfidf(c=10, ngram_max=1, sublinear_tf=True)` | 100.0% | 90.4% | 99.9% | 96.8% |
+| `tfidf(c=0.3, ngram_max=2, sublinear_tf=True)` | 100.0% | 90.9% | 99.9% | 96.9% |
+| `tfidf(c=1, ngram_max=2, sublinear_tf=True)` | 100.0% | 91.7% | 100.0% | 97.2% |
+| `tfidf(c=3, ngram_max=2, sublinear_tf=True)` | 100.0% | 92.1% | 100.0% | 97.4% |
+| `tfidf(c=10, ngram_max=2, sublinear_tf=True)` (retained) | 100.0% | 92.5% | 100.0% | 97.5% |
+
+Test, retained model `tfidf(c=10, ngram_max=2, sublinear_tf=True)`:
+
+| Input | Samples | Accuracy | Macro F1 | Macro F1, 95% interval |
+|---|---|---|---|---|
+| `full` | 600 | 100.0% | 100.0% | 100.0% – 100.0% |
+| `excerpt-5` | 3000 | 92.2% | 92.2% | 91.2% – 93.1% |
+| `excerpt-20` | 3000 | 100.0% | 100.0% | 99.9% – 100.0% |
+
+| `full`: true \ predicted | lease | sale | DPE |
+|---|---|---|---|
+| lease | 200 | 0 | 0 |
+| sale | 0 | 200 | 0 |
+| DPE | 0 | 0 | 200 |
+
+| `excerpt-5`: true \ predicted | lease | sale | DPE |
+|---|---|---|---|
+| lease | 878 | 53 | 69 |
+| sale | 44 | 904 | 52 |
+| DPE | 6 | 10 | 984 |
+
+| `excerpt-20`: true \ predicted | lease | sale | DPE |
+|---|---|---|---|
+| lease | 999 | 0 | 1 |
+| sale | 0 | 1000 | 0 |
+| DPE | 0 | 0 | 1000 |
+
+Inference on CPU, batches of 64: `full` 0.14 ms/sample, `excerpt-20` 0.03 ms/sample; model size 1052 KB (pickle).
+
+Lecture :
+
+- **Sur le document entier et sur 20 mots, la référence ne se trompe presque pas** (100 % ; une seule erreur sur 3 000 extraits de 20 mots). Ces deux entrées ne laissent pas de marge pour départager TF-IDF et CamemBERT sur du texte natif.
+- **Sur 5 mots, l'exactitude est de 92,2 %** (IC 95 % du F1 macro : 91,2–93,1 %). Les extraits de DPE sont les mieux reconnus (984 sur 1 000) ; les erreurs viennent surtout des baux (122) et des compromis (96), répartis entre les deux autres types.
+- **Entraîner sur des extraits change beaucoup le résultat sur 5 mots** : 92,2 % ici, contre 59,1 % pour le modèle de la [mesure de difficulté](#difficulté-du-corpus), entraîné sur 600 documents entiers seulement. Les deux mesures ne sont pas strictement comparables (autres réglages : bigrammes et C = 10 ici ; 5 400 échantillons d'entraînement), mais l'écart montre que la difficulté mesurée en #43 dépendait surtout de l'absence d'extraits à l'entraînement.
+- **Le choix entre candidats est serré** : la moyenne de validation va de 96,4 % à 97,5 %, et l'écart vient seulement de `excerpt-5`. Les bigrammes gagnent à chaque valeur de C ; l'écart entre C = 3 et C = 10 (0,1 point) est plus petit que l'intervalle de confiance.
+- **Le coût est faible** : 0,14 ms par document entier sur CPU et un modèle de 1 052 Ko. Ce sont les valeurs de référence pour la comparaison avec CamemBERT (#59).
 
 ## Arbitrage fournisseurs LLM
 
