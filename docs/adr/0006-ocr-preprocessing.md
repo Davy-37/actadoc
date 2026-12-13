@@ -1,6 +1,6 @@
 # ADR 0006 — Preprocessing of scanned pages and choice of the OCR settings
 
-- Status: Accepted (protocol committed before any measurement, in b949a96; result added after the validation run)
+- Status: Accepted (protocol committed before any measurement, in b949a96; result added after the validation run). Choice superseded by [ADR 0009](0009-ocr-preprocessing-corpus-2.md) on corpus 2.0; steps and protocol still apply.
 - Date: 2026-12-04
 - Issue: #37 (sub-issue of #3)
 
