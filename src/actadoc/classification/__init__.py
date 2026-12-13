@@ -13,6 +13,13 @@ from actadoc.classification._classifier import (
     Probabilities,
     TfidfClassifier,
 )
+from actadoc.classification._evaluation import (
+    Candidate,
+    Evaluation,
+    evaluate,
+    seconds_per_sample,
+    select,
+)
 from actadoc.classification._metrics import (
     ConfusionMatrix,
     accuracy,
@@ -38,10 +45,12 @@ from actadoc.classification._samples import (
 )
 
 __all__ = [
+    "Candidate",
     "Classifier",
     "ConfusionMatrix",
     "EVALUATION_EXCERPTS",
     "EVALUATION_EXCERPTS_PER_DOCUMENT",
+    "Evaluation",
     "FULL",
     "NotFittedError",
     "Probabilities",
@@ -54,11 +63,14 @@ __all__ = [
     "accuracy",
     "bootstrap_macro_f1",
     "confusion_matrix",
+    "evaluate",
     "evaluation_samples",
     "excerpt_samples",
     "full_samples",
     "macro_f1",
     "per_class_f1",
+    "seconds_per_sample",
+    "select",
     "split_documents",
     "training_samples",
 ]
