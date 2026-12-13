@@ -5,8 +5,8 @@ Valeurs mesurées, avec leur date et leur protocole. Une case vide correspond à
 | Bloc | Métrique | Valeur | Date | Protocole |
 |---|---|---|---|---|
 | OCR | CER sans prétraitement (Tesseract, tous types) | 0,31 % `clean` · 0,29 % `light` · 3,26 % `medium` · 11,31 % `heavy` | 2026-12-04 | [OCR](#ocr-sans-prétraitement), corpus 2.0, 2 400 pages |
-| OCR | CER avec prétraitement `deskew+median+otsu` (tous types) | 0,28 % `clean` · 0,27 % `light` · 3,47 % `medium` · 11,26 % `heavy` | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus 2.0, corpus de test |
-| OCR | Gain relatif du prétraitement | CER +0,7 % sur toutes les pages (−0 % `heavy`, +6 % `medium`) ; temps −40 % (corpus 1.0 : CER −4,1 %) | 2026-12-04 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus 2.0, corpus de test |
+| OCR | CER avec prétraitement `median` (tous types, ADR 0009) | 0,28 % `clean` · 0,29 % `light` · 3,21 % `medium` · 10,39 % `heavy` | 2026-12-13 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus 2.0, corpus de test |
+| OCR | Gain relatif du prétraitement | CER −6,6 % sur toutes les pages (−8 % `heavy`, −1 % `medium`) ; temps inchangé (choix de l'ADR 0006 sur le corpus 2.0 : CER +0,7 %, temps −40 %) | 2026-12-13 | [OCR avec prétraitement](#ocr-avec-prétraitement), corpus 2.0, corpus de test |
 | Corpus | Difficulté : exactitude TF-IDF sur 20 mots consécutifs | 86,6 % (corpus 2.0 ; 92,2 % en 1.0) ; 100 % sur document entier | 2026-12-04 | [Difficulté du corpus](#difficulté-du-corpus) |
 | Classification | Exactitude (F1 macro), référence TF-IDF sur texte natif | 100 % `full` · 92,2 % (92,2 %, IC 95 % 91,2–93,1 %) `excerpt-5` · 100 % `excerpt-20` | 2026-12-13 | [Classification](#classification--référence-tf-idf), ADR 0008, corpus 2.0, corpus de test |
 | Classification | Exactitude, CamemBERT affiné | | | |
@@ -183,9 +183,49 @@ Lecture :
 
 ## OCR avec prétraitement
 
-Choix du prétraitement et des réglages de Tesseract selon le protocole de l'[ADR 0006](docs/adr/0006-ocr-preprocessing.md), fixé avant toute mesure : 18 configurations comparées sur un corpus de **validation** distinct (graine 7, 30 documents par type), une seule retenue, puis mesurée une fois sur le corpus de **test** (graine 42, celui de la mesure de référence). Le choix a été fait sur la validation du corpus 1.0 ; la configuration retenue a ensuite été mesurée sur le test des corpus 1.0 et 2.0.
+Choix du prétraitement et des réglages de Tesseract selon le protocole de l'[ADR 0006](docs/adr/0006-ocr-preprocessing.md), fixé avant toute mesure : 18 configurations comparées sur un corpus de **validation** distinct (graine 7, 30 documents par type), une seule retenue, puis mesurée une fois sur le corpus de **test** (graine 42, celui de la mesure de référence). Le premier choix (`deskew+median+otsu`) a été fait sur la validation du corpus 1.0 et ne s'est pas confirmé sur le test du corpus 2.0 ; le choix a été refait sur la validation du corpus 2.0 ([ADR 0009](docs/adr/0009-ocr-preprocessing-corpus-2.md)) : `median`, avec `psm 3`.
 
-### Résultat sur le corpus de test, corpus 2.0 (actuel)
+### Résultat sur le corpus de test, corpus 2.0, choix de l'ADR 0009 (actuel)
+
+Measured on 2026-12-13: corpus version 2.0, 200 documents per type, corpus seed 42, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=3)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 200 --seed 42 --psm 3 --jobs 10 --preprocess none median`.
+
+CER (character error rate):
+
+| Level | `none` | `median` |
+|---|---|---|
+| `clean` | 0.31% | 0.28% |
+| `light` | 0.29% | 0.29% |
+| `medium` | 3.26% | 3.21% |
+| `heavy` | 11.31% | 10.39% |
+
+WER (word error rate):
+
+| Level | `none` | `median` |
+|---|---|---|
+| `clean` | 1.57% | 1.43% |
+| `light` | 1.46% | 1.39% |
+| `medium` | 5.01% | 4.90% |
+| `heavy` | 14.80% | 13.71% |
+
+Relative change of the CER compared with `none` (negative: fewer errors):
+
+| Level | `median` |
+|---|---|
+| `clean` | -8% |
+| `light` | -1% |
+| `medium` | -1% |
+| `heavy` | -8% |
+
+OCR time: `none` 2.5 s/page, `median` 2.6 s/page.
+
+Lecture :
+
+- **La colonne `none` reproduit exactement la mesure de référence du corpus 2.0.**
+- **Gain sur le CER** : de 3,79 % à 3,54 % sur toutes les pages (moyenne des 4 niveaux), soit −6,6 %. Le filtre médian aide sur `heavy` (−8 %) et `clean` (−8 %), et ne dégrade aucun niveau, contrairement à `deskew+median+otsu` (+6 % sur `medium`).
+- **Pas de gain de temps** : 2,6 s par page contre 2,5. Les temps varient d'une exécution à l'autre selon la charge de la machine (3,5 s par page pour `none` le 2026-12-04, 2,5 s ici) ; seuls les temps d'une même exécution se comparent.
+- **Gain du test plus grand que celui de la validation** (−6,6 % contre −4,3 %), à l'inverse du corpus 1.0 (−4,1 % contre −13,7 %). Sur 90 documents de validation, l'écart entre configurations voisines reste de l'ordre du hasard de l'échantillon.
+
+### Résultat sur le corpus de test, corpus 2.0, choix de l'ADR 0006
 
 Measured on 2026-12-04: corpus version 2.0, 200 documents per type, corpus seed 42, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=3)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 200 --seed 42 --psm 3 --jobs 10 --preprocess none deskew+median+otsu`.
 
@@ -223,7 +263,7 @@ Lecture :
 - **La colonne `none` reproduit exactement la mesure de référence du corpus 2.0** (section « OCR sans prétraitement ») : Tesseract est déterministe et le corpus se régénère à l'identique.
 - **Plus de gain sur le CER** : de 3,79 % à 3,82 % sur toutes les pages (moyenne des 4 niveaux), soit +0,7 %. Le gain de −4,1 % mesuré sur le corpus 1.0 venait surtout de `heavy` (−6 %), où il disparaît (−0 %) ; `medium` reste dégradé (+6 %).
 - **Le gain de temps demeure** : 2,1 s par page au lieu de 3,5 (−40 %).
-- **Conséquence** : le choix du prétraitement, fait sur la validation du corpus 1.0, ne se confirme pas sur le corpus 2.0 pour la qualité. Il est réexaminé dans #53, avec une nouvelle validation sur le corpus 2.0 ; en attendant, `extract_text` reste sans prétraitement par défaut.
+- **Conséquence** : le choix du prétraitement, fait sur la validation du corpus 1.0, ne se confirme pas sur le corpus 2.0 pour la qualité. Il a été refait dans #53 sur la validation du corpus 2.0 (ADR 0009).
 
 ### Résultat sur le corpus de test, corpus 1.0
 
@@ -264,6 +304,66 @@ Lecture :
 - **Gain faible sur le CER** : de 4,49 % à 4,30 % sur toutes les pages (moyenne des 4 niveaux, qui portent sur les mêmes documents), soit −4,1 %. Le prétraitement aide sur `heavy` (−6 %) et `clean` (−11 %), mais dégrade `medium` (+5 %).
 - **Gain plus net sur le temps** : 2,8 s par page au lieu de 4,6 (−39 %), car Tesseract n'a plus à binariser la page.
 - **Écart avec la validation** : sur la validation, la même configuration gagnait 13,7 % (de 5,21 % à 4,49 %). La meilleure de 18 configurations choisie sur 90 documents profite en partie du hasard de cet échantillon ; le chiffre à retenir est celui du test.
+
+### Détail de la validation, corpus 2.0 (actuel, comparaison étape par étape)
+
+Choix refait sur le corpus 2.0 ([ADR 0009](docs/adr/0009-ocr-preprocessing-corpus-2.md)), avec les mêmes candidats et le même critère que l'ADR 0006.
+
+Avec `psm 3` (mode par défaut de Tesseract) :
+
+Measured on 2026-12-13: corpus version 2.0, 30 documents per type, corpus seed 7, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=3)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 30 --seed 7 --psm 3 --jobs 10 --preprocess none deskew median otsu adaptive deskew+otsu deskew+adaptive deskew+median+otsu deskew+median+adaptive`.
+
+CER (character error rate):
+
+| Level | `none` | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|---|
+| `clean` | 0.30% | 0.30% | 0.28% | 0.28% | 0.29% | 0.28% | 0.29% | 0.26% | 0.27% |
+| `light` | 0.27% | 0.27% | 0.27% | 0.29% | 0.28% | 0.27% | 0.27% | 0.26% | 0.26% |
+| `medium` | 4.48% | 4.67% | 4.39% | 4.62% | 7.77% | 4.71% | 8.64% | 4.43% | 6.75% |
+| `heavy` | 13.35% | 13.14% | 12.67% | 13.63% | 44.19% | 13.30% | 33.68% | 13.27% | 26.58% |
+
+WER (word error rate):
+
+| Level | `none` | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|---|
+| `clean` | 1.58% | 1.58% | 1.37% | 1.53% | 1.64% | 1.53% | 1.64% | 1.41% | 1.52% |
+| `light` | 1.40% | 1.42% | 1.31% | 1.49% | 1.44% | 1.49% | 1.50% | 1.40% | 1.43% |
+| `medium` | 6.16% | 6.37% | 6.07% | 6.34% | 17.64% | 6.46% | 15.96% | 6.04% | 10.95% |
+| `heavy` | 17.01% | 15.89% | 16.18% | 17.52% | 73.39% | 16.27% | 68.79% | 16.01% | 57.89% |
+
+Relative change of the CER compared with `none` (negative: fewer errors):
+
+| Level | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|
+| `clean` | +0% | -7% | -7% | -4% | -7% | -4% | -12% | -8% |
+| `light` | -2% | -3% | +5% | +2% | -0% | -2% | -6% | -6% |
+| `medium` | +4% | -2% | +3% | +73% | +5% | +93% | -1% | +51% |
+| `heavy` | -2% | -5% | +2% | +231% | -0% | +152% | -1% | +99% |
+
+OCR time: `none` 2.4 s/page, `deskew` 2.6 s/page, `median` 2.5 s/page, `otsu` 1.3 s/page, `adaptive` 1.7 s/page, `deskew+otsu` 1.4 s/page, `deskew+adaptive` 1.6 s/page, `deskew+median+otsu` 1.4 s/page, `deskew+median+adaptive` 1.6 s/page.
+
+Avec `psm 6` (page lue comme un seul bloc), CER seulement :
+
+Measured on 2026-12-13: corpus version 2.0, 30 documents per type, corpus seed 7, scan at 200 dpi, OCR at 300 dpi, engine `tesseract 5.3.4 (lang=fra, psm=6)`, default normalization (NFC, whitespace). Command: `python scripts/evaluate_ocr.py --n 30 --seed 7 --psm 6 --jobs 10 --preprocess none deskew median otsu adaptive deskew+otsu deskew+adaptive deskew+median+otsu deskew+median+adaptive`.
+
+CER (character error rate):
+
+| Level | `none` | `deskew` | `median` | `otsu` | `adaptive` | `deskew+otsu` | `deskew+adaptive` | `deskew+median+otsu` | `deskew+median+adaptive` |
+|---|---|---|---|---|---|---|---|---|---|
+| `clean` | 0.29% | 0.29% | 0.25% | 0.27% | 0.29% | 0.27% | 0.29% | 0.25% | 0.28% |
+| `light` | 0.26% | 0.25% | 0.26% | 0.27% | 0.28% | 0.26% | 0.30% | 0.25% | 0.27% |
+| `medium` | 1.59% | 1.49% | 1.54% | 1.81% | 13.08% | 1.80% | 9.81% | 1.80% | 3.81% |
+| `heavy` | 64.67% | 65.85% | 47.44% | 61.03% | 108.47% | 60.46% | 36.44% | 43.15% | 27.60% |
+
+OCR time: `none` 2.8 s/page, `deskew` 2.9 s/page, `median` 2.7 s/page, `otsu` 1.6 s/page, `adaptive` 2.5 s/page, `deskew+otsu` 1.7 s/page, `deskew+adaptive` 1.8 s/page, `deskew+median+otsu` 1.6 s/page, `deskew+median+adaptive` 1.6 s/page.
+
+Lecture :
+
+- **Configuration retenue : `psm 3` avec `median`** (CER moyen 4,40 % contre 4,60 % sans prétraitement, soit −4,3 %). L'ancien choix `deskew+median+otsu` arrive deuxième (4,56 %), 0,15 point derrière, au-delà de la marge d'égalité de 0,05 point.
+- **Le filtre médian reste l'étape la plus utile sur `heavy`** (−5 % seul avec `psm 3`), mais l'effet est plus faible qu'en 1.0 (−15 %).
+- **`psm 6` échoue toujours sur `heavy`** (CER 64,7 % sans prétraitement) tout en restant le meilleur mode sur `medium` (1,6 % contre 4,5 %).
+- **Le seuil adaptatif dégrade toujours l'OCR** avec ses réglages par défaut (+231 % sur `heavy` avec `psm 3`).
+- **Le filtre médian ne fait pas gagner de temps** (2,5 s par page contre 2,4) : seule la binarisation `otsu` raccourcit l'OCR, parce que Tesseract n'a plus à binariser la page.
 
 ### Détail de la validation, corpus 1.0 (comparaison étape par étape)
 

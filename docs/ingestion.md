@@ -128,7 +128,7 @@ Steps are frozen Pydantic models (`Deskew`, `MedianDenoise`, `OtsuBinarize`, `Ad
 
 `estimate_skew` recovers the rotation applied by the scan simulation within **0.15°** (tested on generated scans of the 3 types at the `heavy` level; on 36 medium and heavy scans the largest error was 0.1°). It takes about 0.1 s per page at 300 dpi.
 
-The configuration recommended for scanned pages, and the measured gain, are in [ADR 0006](adr/0006-ocr-preprocessing.md) and [METRICS.md](../METRICS.md).
+The configuration recommended for scanned pages is `psm 3` with `median` (corpus 2.0, [ADR 0009](adr/0009-ocr-preprocessing-corpus-2.md)); the protocol that chose it is in [ADR 0006](adr/0006-ocr-preprocessing.md), and the measured gain in [METRICS.md](../METRICS.md).
 
 ### Measuring the OCR error
 
