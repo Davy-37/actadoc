@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- OCR inputs of the classification protocol: `ocr_samples`, `OCR_LEVELS`, `evaluation_samples(split, ocr_texts)`; `scripts/evaluate_classifier.py` reads the `ocr-medium` and `ocr-heavy` texts from the OCR caches of the validation and test corpora (ADR 0008 settings: `psm 3`, no preprocessing) and stops if a cache is missing or does not match (#64).
 - OCR text cache: `write_ocr_cache`, `read_ocr_cache` (refuses a cache whose manifest differs from the request), `OcrCacheManifest`, `ocr_cache_folder`, `OcrCacheError`; `scripts/cache_ocr.py` writes the OCR text of a scanned corpus, one cache per level, under `data/ocr/` (#57).
 - TF-IDF baseline classifier: `Classifier` interface and `TfidfClassifier` (TF-IDF and logistic regression); metrics `confusion_matrix`, `accuracy`, `macro_f1`, `bootstrap_macro_f1` (resampling documents); `evaluate`, `select` and `seconds_per_sample`; `scripts/evaluate_classifier.py` runs the protocol of ADR 0008; new `classification` extra with scikit-learn (#56).
 - Classification protocol (ADR 0008, written before any measure): train, validation and test corpora (seeds 1, 7, 42), input kinds (full documents, excerpts of 5 and 20 words, OCR text later), metrics; `actadoc.classification` builds the labelled samples (`training_samples`, `evaluation_samples`, `excerpt_samples`); `docs/classification.md` (#55).
