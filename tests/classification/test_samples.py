@@ -7,12 +7,14 @@ import pytest
 from actadoc.classification import (
     EVALUATION_EXCERPTS_PER_DOCUMENT,
     FULL,
+    OCR_LEVELS,
     SPLITS,
     TRAIN_EXCERPTS_PER_DOCUMENT,
     Split,
     evaluation_samples,
     excerpt_samples,
     full_samples,
+    ocr_samples,
     split_documents,
     training_samples,
 )
@@ -106,3 +108,47 @@ def test_evaluation_samples_by_input_kind():
 def test_empty_split_gives_empty_inputs():
     samples = evaluation_samples(Split("test", 42, per_type=0))
     assert samples == {FULL: [], "excerpt-5": [], "excerpt-20": []}
+
+
+def _ocr_texts(documents, prefix="ocr"):
+    return {doc.ground_truth.doc_id: f"{prefix} {i}" for i, doc in enumerate(documents)}
+
+
+def test_ocr_levels_match_adr_0008():
+    assert OCR_LEVELS == ("medium", "heavy")
+
+
+def test_ocr_samples_keep_label_identity_and_document_order(documents):
+    docs = documents["test"]
+    texts = dict(reversed(list(_ocr_texts(docs).items())))
+    samples = ocr_samples(docs, "test", "heavy", texts)
+    assert [s.doc_id for s in samples] == [d.ground_truth.doc_id for d in docs]
+    assert [s.label for s in samples] == [d.ground_truth.doc_type for d in docs]
+    assert samples[0].text == "ocr 0"
+    assert {(s.kind, s.split) for s in samples} == {("ocr-heavy", "test")}
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [("drop", "missing \\['lease-"), ("add", "unexpected \\['other-1'\\]")],
+)
+def test_ocr_samples_reject_texts_of_other_documents(documents, change, match):
+    docs = documents["test"]
+    texts = _ocr_texts(docs)
+    if change == "drop":
+        texts.pop(docs[0].ground_truth.doc_id)
+    else:
+        texts["other-1"] = "texte"
+    with pytest.raises(
+        ValueError, match=f"OCR texts \\(medium\\) do not match the test documents: .*{match}"
+    ):
+        ocr_samples(docs, "test", "medium", texts)
+
+
+def test_evaluation_samples_add_one_ocr_input_per_level(documents):
+    docs = documents["validation"]
+    ocr = {"medium": _ocr_texts(docs, "m"), "heavy": _ocr_texts(docs, "h")}
+    samples = evaluation_samples(SMALL["validation"], ocr)
+    assert list(samples) == [FULL, "excerpt-5", "excerpt-20", "ocr-medium", "ocr-heavy"]
+    assert [s.text for s in samples["ocr-heavy"]][:2] == ["h 0", "h 1"]
+    assert len(samples["ocr-medium"]) == 12

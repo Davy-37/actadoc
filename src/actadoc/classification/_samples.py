@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from actadoc.generation import DocumentType, GeneratedDocument, excerpts, generate_documents
@@ -48,6 +48,9 @@ EVALUATION_EXCERPTS = (5, 20)
 
 EVALUATION_EXCERPTS_PER_DOCUMENT = 5
 
+OCR_LEVELS = ("medium", "heavy")
+"""Scan levels of the OCR inputs of ADR 0008."""
+
 
 @dataclass(frozen=True)
 class Sample:
@@ -64,8 +67,9 @@ class Sample:
     doc_id : str
         Identifier of the document within its split.
     kind : str
-        Input kind: ``"full"``, ``"excerpt-<n>"`` or ``"excerpt-<a>-<b>"``
-        for excerpt lengths drawn between ``a`` and ``b`` words.
+        Input kind: ``"full"``, ``"excerpt-<n>"``, ``"excerpt-<a>-<b>"``
+        for excerpt lengths drawn between ``a`` and ``b`` words, or
+        ``"ocr-<level>"`` for the OCR text of a scan.
     """
 
     text: str
@@ -168,6 +172,49 @@ def excerpt_samples(
     return samples
 
 
+def ocr_samples(
+    documents: Sequence[GeneratedDocument], split: str, level: str, texts: Mapping[str, str]
+) -> list[Sample]:
+    """Turn the OCR texts of scanned documents into samples.
+
+    Parameters
+    ----------
+    documents : sequence of GeneratedDocument
+        Documents of one split; give the labels and identifiers.
+    split : str
+        Name of that split.
+    level : str
+        Scan level of the texts, e.g. ``"heavy"``.
+    texts : mapping of str to str
+        OCR text of each document, by document identifier, e.g. read with
+        :func:`actadoc.ingestion.read_ocr_cache`.
+
+    Returns
+    -------
+    list of Sample
+        One ``"ocr-<level>"`` sample per document, in the order of
+        ``documents``.
+
+    Raises
+    ------
+    ValueError
+        If a document has no OCR text, or if ``texts`` holds a document
+        that is not in ``documents``.
+    """
+    ids = [doc.ground_truth.doc_id for doc in documents]
+    missing = [doc_id for doc_id in ids if doc_id not in texts]
+    extra = sorted(set(texts) - set(ids))
+    if missing or extra:
+        raise ValueError(
+            f"OCR texts ({level}) do not match the {split} documents: "
+            f"missing {missing[:3]}, unexpected {extra[:3]}"
+        )
+    return [
+        Sample(texts[doc_id], doc.ground_truth.doc_type, split, doc_id, f"ocr-{level}")
+        for doc_id, doc in zip(ids, documents, strict=True)
+    ]
+
+
 def training_samples(split: Split = SPLITS["train"]) -> list[Sample]:
     """Build the training inputs of ADR 0008.
 
@@ -188,19 +235,24 @@ def training_samples(split: Split = SPLITS["train"]) -> list[Sample]:
     )
 
 
-def evaluation_samples(split: Split) -> dict[str, list[Sample]]:
+def evaluation_samples(
+    split: Split, ocr_texts: Mapping[str, Mapping[str, str]] | None = None
+) -> dict[str, list[Sample]]:
     """Build the validation or test inputs of ADR 0008, by input kind.
 
     Parameters
     ----------
     split : Split
         Validation or test corpus.
+    ocr_texts : mapping or None, default=None
+        OCR texts of the split by scan level, then by document identifier
+        (see :func:`ocr_samples`); ``None`` leaves out the OCR inputs.
 
     Returns
     -------
     dict
-        ``"full"``, ``"excerpt-5"`` and ``"excerpt-20"`` samples. OCR inputs
-        are added once the OCR text cache exists (#57).
+        ``"full"``, ``"excerpt-5"`` and ``"excerpt-20"`` samples, then one
+        ``"ocr-<level>"`` entry per level of ``ocr_texts``.
     """
     documents = split_documents(split)
     result = {FULL: full_samples(documents, split.name)}
@@ -208,4 +260,6 @@ def evaluation_samples(split: Split) -> dict[str, list[Sample]]:
         result[f"excerpt-{length}"] = excerpt_samples(
             documents, split.name, length, EVALUATION_EXCERPTS_PER_DOCUMENT
         )
+    for level, texts in (ocr_texts or {}).items():
+        result[f"ocr-{level}"] = ocr_samples(documents, split.name, level, texts)
     return result
