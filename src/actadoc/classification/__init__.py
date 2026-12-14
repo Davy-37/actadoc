@@ -1,7 +1,8 @@
 """Document classification (lease, sale agreement, energy certificate) with calibrated confidence.
 
 Training and evaluation samples follow the protocol of ADR 0008: build them
-with :func:`training_samples` and :func:`evaluation_samples`.
+with :func:`training_samples` and :func:`evaluation_samples` (OCR inputs
+from texts given by the caller, see :func:`ocr_samples`).
 Classifiers share the :class:`Classifier` interface; :class:`TfidfClassifier`
 is the baseline. Metrics are in :func:`confusion_matrix`, :func:`accuracy`,
 :func:`macro_f1` and :func:`bootstrap_macro_f1`.
@@ -32,6 +33,7 @@ from actadoc.classification._samples import (
     EVALUATION_EXCERPTS,
     EVALUATION_EXCERPTS_PER_DOCUMENT,
     FULL,
+    OCR_LEVELS,
     SPLITS,
     TRAIN_EXCERPTS,
     TRAIN_EXCERPTS_PER_DOCUMENT,
@@ -40,6 +42,7 @@ from actadoc.classification._samples import (
     evaluation_samples,
     excerpt_samples,
     full_samples,
+    ocr_samples,
     split_documents,
     training_samples,
 )
@@ -53,6 +56,7 @@ __all__ = [
     "Evaluation",
     "FULL",
     "NotFittedError",
+    "OCR_LEVELS",
     "Probabilities",
     "SPLITS",
     "Sample",
@@ -68,6 +72,7 @@ __all__ = [
     "excerpt_samples",
     "full_samples",
     "macro_f1",
+    "ocr_samples",
     "per_class_f1",
     "seconds_per_sample",
     "select",
