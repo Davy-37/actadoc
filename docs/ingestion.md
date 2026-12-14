@@ -1,6 +1,6 @@
 # PDF ingestion
 
-Status: **implemented**: page routing and native text extraction (#34), text quality metrics (#35), OCR with Tesseract (#36) and image preprocessing (#37).
+Status: **implemented**: page routing and native text extraction (#34), text quality metrics (#35), OCR with Tesseract (#36), image preprocessing (#37) and OCR text cache (#57).
 
 ## Purpose
 
@@ -138,6 +138,40 @@ python scripts/evaluate_ocr.py --n 200 --seed 42 --jobs 10
 
 The script generates the documents, renders them, scans each one at the 4 levels with its own seed, reads them back with `extract_text` and prints the CER and WER per document type and level, with the protocol line to copy into `METRICS.md`. Options: `--levels`, `--scan-dpi` (200), `--ocr-dpi` (300), `--engine`, `--lang`, `--psm`, `--jobs`, and `--preprocess` with one or more labels (`none deskew deskew+adaptive`): each scanned page is then read once per variant, and the report compares the variants, with the relative change of the CER against the first one. Worker processes are started with `spawn`, and each runs Tesseract on one thread.
 
+### OCR text cache
+
+OCR takes about 2.5 s per scanned page. Blocks that need the OCR text of the synthetic corpus (classification on degraded text, later extraction) read it from a cache written once per corpus version, seed, scan level and OCR configuration.
+
+```bash
+python scripts/cache_ocr.py --n 200 --seed 42 --levels medium heavy --jobs 10
+```
+
+The script generates and scans the documents as `evaluate_ocr.py` does, reads them with `extract_text`, and writes one cache per level under `data/ocr/` (ignored by Git). Defaults follow ADR 0009: `psm 3`, `--preprocess median`. A level whose cache already matches the request is skipped; `--force` rewrites it.
+
+```python
+from actadoc.ingestion import OcrCacheManifest, Preprocessor, ocr_cache_folder, read_ocr_cache
+
+manifest = OcrCacheManifest(
+    corpus_version="2.0", corpus_seed=42, per_type=200, level="heavy",
+    scan_dpi=200, ocr_dpi=300, ocr_engine="tesseract 5.3.4 (lang=fra, psm=3)",
+    preprocessor=Preprocessor.from_label("median"), documents=600,
+)
+texts = read_ocr_cache(ocr_cache_folder(Path("data/ocr"), manifest), manifest)
+texts["lease-00000"]            # OCR text of that document
+```
+
+A cache folder holds `texts.jsonl` (one `{"doc_id", "text"}` object per line) and `manifest.json`:
+
+| Field | Meaning |
+|---|---|
+| `corpus_version`, `corpus_seed`, `per_type` | Which generated documents were scanned |
+| `level`, `scan_dpi` | How they were scanned |
+| `ocr_engine`, `ocr_dpi` | Engine name and version (with language and segmentation mode), image resolution |
+| `preprocessor` | Preprocessing steps with their settings |
+| `documents` | Number of texts, checked when reading |
+
+`read_ocr_cache` raises `OcrCacheError` if the folder has no manifest, if any field differs from the request (the message names the fields), or if the number of texts differs from the manifest.
+
 ## Text quality metrics
 
 The OCR and the preprocessing are judged by comparing their output with the generated text of the document.
@@ -172,6 +206,8 @@ Definitions (ADR 0004):
 
 Recorded in [ADR 0003](adr/0003-page-routing.md) (routing), [ADR 0004](adr/0004-text-error-rates.md) (error rates), [ADR 0005](adr/0005-ocr-engines.md) (OCR engines) and [ADR 0006](adr/0006-ocr-preprocessing.md) (preprocessing).
 
+- **A cache is read only if it was produced as requested.** The manifest is compared field by field with the request, preprocessing settings included: the label `median` alone would accept a cache made with another kernel size. The texts are written first and the manifest last, each through a temporary file renamed at the end, so an interrupted run leaves a folder without manifest, which is refused. The cache module does not import `actadoc.generation`: the manifest describes the corpus with plain values, and the script links generation and OCR.
+- **One cache per level.** Classification uses `medium` and `heavy` only; a level can be added later without recomputing the others.
 - **Pure core, input/output at the edge.** `_routing.py` holds the decision (`route_page`) and the `RoutedPage` model, with no file access; `_pdf.py` reads the file with pypdfium2 and calls it. The rule is tested without any PDF.
 - **Library exceptions do not leak.** `pypdfium2.PdfiumError` is converted to `PdfReadError`, so callers do not depend on the PDF library.
 - **rapidfuzz** (MIT, compiled) computes edit scripts: about 10 ms for a page of 1,100 characters, against 0.27 s for a pure Python implementation, which the tests keep as a reference to check it.
