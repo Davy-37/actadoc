@@ -18,7 +18,7 @@ before OCR.
 Store the OCR text of a scanned corpus once with :func:`write_ocr_cache`,
 with an :class:`OcrCacheManifest` of how it was produced;
 :func:`read_ocr_cache` refuses a cache whose manifest differs from the
-request.
+request; :func:`ocr_cache_folder` gives its standard folder.
 """
 
 # Importing the engine modules registers them.
@@ -26,6 +26,7 @@ from actadoc.ingestion import _tesseract  # noqa: F401
 from actadoc.ingestion._cache import (
     OcrCacheError,
     OcrCacheManifest,
+    ocr_cache_folder,
     read_ocr_cache,
     write_ocr_cache,
 )
@@ -104,6 +105,7 @@ __all__ = [
     "extract_text",
     "get_engine",
     "median_denoise",
+    "ocr_cache_folder",
     "otsu_binarize",
     "read_ocr_cache",
     "read_text_layers",

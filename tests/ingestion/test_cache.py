@@ -12,6 +12,7 @@ from actadoc.ingestion import (
     OcrCacheError,
     OcrCacheManifest,
     Preprocessor,
+    ocr_cache_folder,
     read_ocr_cache,
     write_ocr_cache,
 )
@@ -130,3 +131,14 @@ def test_read_refuses_a_truncated_text_file(tmp_path: Path) -> None:
 def test_manifest_rejects_values_below_one(field: str, value: int) -> None:
     with pytest.raises(ValueError, match=field):
         _manifest(**{field: value})
+
+
+def test_cache_folder_depends_on_the_request_and_not_on_the_document_count() -> None:
+    root = Path("data/ocr")
+    folder = ocr_cache_folder(root, _manifest())
+    assert folder == root / "corpus-2.0" / "seed-42-n-1" / "heavy" / (
+        "tesseract-5.3.4-lang-fra-psm-3-median"
+    )
+    assert ocr_cache_folder(root, _manifest(documents=5)) == folder
+    assert ocr_cache_folder(root, _manifest(level="medium")) != folder
+    assert ocr_cache_folder(root, _manifest(preprocessor=Preprocessor())).name.endswith("-none")

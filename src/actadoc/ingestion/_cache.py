@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -63,6 +64,46 @@ class OcrCacheManifest(BaseModel):
     ocr_engine: str
     preprocessor: Preprocessor
     documents: int = Field(ge=1)
+
+
+def ocr_cache_folder(root: Path, manifest: OcrCacheManifest) -> Path:
+    """Return the standard folder of a cache under a root folder.
+
+    The path holds the corpus version, seed, size, scan level, OCR engine
+    and preprocessing label. Preprocessing settings are not in the path:
+    :func:`read_ocr_cache` checks them in the manifest.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Root of the caches, e.g. ``data/ocr``.
+    manifest : OcrCacheManifest
+        How the texts are produced; ``documents`` is not used.
+
+    Returns
+    -------
+    pathlib.Path
+        ``root/corpus-<version>/seed-<seed>-n-<per_type>/<level>/<engine>-<preprocessing>``.
+
+    Examples
+    --------
+    >>> from actadoc.ingestion import Preprocessor
+    >>> manifest = OcrCacheManifest(
+    ...     corpus_version="2.0", corpus_seed=42, per_type=200, level="heavy",
+    ...     scan_dpi=200, ocr_dpi=300, ocr_engine="tesseract 5.3.4 (lang=fra, psm=3)",
+    ...     preprocessor=Preprocessor.from_label("median"), documents=600,
+    ... )
+    >>> ocr_cache_folder(Path("data/ocr"), manifest).as_posix()
+    'data/ocr/corpus-2.0/seed-42-n-200/heavy/tesseract-5.3.4-lang-fra-psm-3-median'
+    """
+    engine = re.sub(r"[^A-Za-z0-9.]+", "-", manifest.ocr_engine).strip("-")
+    return (
+        root
+        / f"corpus-{manifest.corpus_version}"
+        / f"seed-{manifest.corpus_seed}-n-{manifest.per_type}"
+        / manifest.level
+        / f"{engine}-{manifest.preprocessor.label}"
+    )
 
 
 def write_ocr_cache(folder: Path, manifest: OcrCacheManifest, texts: Mapping[str, str]) -> Path:
