@@ -14,10 +14,22 @@ from their text layer, other pages are rendered and passed to an
 (``"tesseract"``: :class:`TesseractEngine`). Pass a :class:`Preprocessor`
 (e.g. ``Preprocessor.from_label("deskew+adaptive")``) to clean scanned pages
 before OCR.
+
+Store the OCR text of a scanned corpus once with :func:`write_ocr_cache`,
+with an :class:`OcrCacheManifest` of how it was produced;
+:func:`read_ocr_cache` refuses a cache whose manifest differs from the
+request; :func:`ocr_cache_folder` gives its standard folder.
 """
 
 # Importing the engine modules registers them.
 from actadoc.ingestion import _tesseract  # noqa: F401
+from actadoc.ingestion._cache import (
+    OcrCacheError,
+    OcrCacheManifest,
+    ocr_cache_folder,
+    read_ocr_cache,
+    write_ocr_cache,
+)
 from actadoc.ingestion._errors import (
     DEFAULT_NORMALIZER,
     ErrorCounts,
@@ -70,6 +82,8 @@ __all__ = [
     "DocumentText",
     "ErrorCounts",
     "MedianDenoise",
+    "OcrCacheError",
+    "OcrCacheManifest",
     "OcrEngine",
     "OcrUnavailableError",
     "OtsuBinarize",
@@ -91,7 +105,9 @@ __all__ = [
     "extract_text",
     "get_engine",
     "median_denoise",
+    "ocr_cache_folder",
     "otsu_binarize",
+    "read_ocr_cache",
     "read_text_layers",
     "register_engine",
     "render_pages",
@@ -99,4 +115,5 @@ __all__ = [
     "route_pdf",
     "wer",
     "word_errors",
+    "write_ocr_cache",
 ]
